@@ -370,6 +370,40 @@ table.data .dir-out { color: #c2410c; font-weight: 700; }
 }
 .window-guard[hidden] { display: none !important; }
 
+#screen-items .page-wrap.items-form-open {
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+}
+#items-list-actions { max-width: 260px; margin: 0 0 12px; }
+#form-item h2 { margin: 0 0 8px; font-size: 20px; text-align: left; }
+#form-item[hidden] { display: none !important; }
+#btn-item-suggest { margin: 4px 0 0; }
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.check-row input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: 0 0 auto; }
+table.data tr.row-link { cursor: pointer; }
+table.data tr.row-link:hover td { background: #ecfdf5; }
+table.data tr.inactive td { color: var(--muted); }
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
 @media (min-width: 800px) {
   .home-tiles { grid-template-columns: 1fr 1fr; }
   .page-wrap { padding: 22px 24px; }
@@ -567,6 +601,66 @@ body.is-test { padding-top: 32px; box-sizing: border-box; }
       <div id="roles-list" class="roles-list"></div>
       <div id="roles-confirm" class="onpage-confirm" hidden></div>
       <div class="actions" id="roles-actions"></div>
+    </div>
+  </section>
+
+  <section id="screen-items" class="screen">
+    <div class="topbar" id="topbar-items"></div>
+    <div class="page-wrap desktop-page" id="items-page">
+      <div class="page-head">
+        <h1 id="items-title">Items</h1>
+        <button type="button" class="btn-secondary" data-act="back-home" id="btn-items-back">Back</button>
+      </div>
+      <p class="hint" id="items-hint">The product, ingredient and packaging list is shared by Inanam Capital and Semenyih. Each kitchen keeps its own stock. Tick Active off to hide an item from Stock in and Stock out. It stays in history.</p>
+      <p class="etext" id="e-items"></p>
+      <p class="oktext" id="ok-items"></p>
+
+      <div id="items-list-view">
+        <div class="filter-row" id="items-filters"></div>
+        <div class="actions" id="items-list-actions">
+          <button type="button" class="btn-primary" data-act="item-new" id="btn-item-new">New item</button>
+        </div>
+        <div id="items-table" class="table-wrap"></div>
+      </div>
+
+      <form class="card form-card" id="form-item" autocomplete="off" hidden>
+        <h2 id="item-form-title">New item</h2>
+        <label for="item-id">Item ID</label>
+        <input id="item-id" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+        <p class="hint" id="item-id-hint">Suggested from the type and name, or type your own. It cannot be changed later.</p>
+        <button type="button" class="linkish" data-act="item-suggest" id="btn-item-suggest">Use suggested ID</button>
+        <div class="etext" id="e-item-id"></div>
+        <label for="item-name">Item name</label>
+        <input id="item-name" type="text" maxlength="80" autocomplete="off">
+        <div class="etext" id="e-item-name"></div>
+        <label for="item-type">Type</label>
+        <select id="item-type">
+          <option value="Finished product">Finished product</option>
+          <option value="Ingredient">Ingredient</option>
+          <option value="Packaging">Packaging</option>
+        </select>
+        <div class="etext" id="e-item-type"></div>
+        <label for="item-unit">Unit</label>
+        <input id="item-unit" type="text" maxlength="20" placeholder="pcs, kg, L" autocomplete="off">
+        <div class="etext" id="e-item-unit"></div>
+        <label for="item-low">Low stock</label>
+        <input id="item-low" type="text" inputmode="decimal" placeholder="Optional" autocomplete="off">
+        <p class="hint">A number in this item&rsquo;s unit. Leave blank if you do not want a low-stock level.</p>
+        <div class="etext" id="e-item-lowStock"></div>
+        <label for="item-pos">POS Product ID (optional)</label>
+        <input id="item-pos" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+        <div class="etext" id="e-item-posProductId"></div>
+        <label class="check-row" for="item-active">
+          <input id="item-active" type="checkbox" checked>
+          Active (show in Stock in and Stock out)
+        </label>
+        <div class="etext" id="e-item-form"></div>
+        <p class="oktext" id="ok-item-form"></p>
+        <div class="actions row-actions">
+          <button type="button" class="btn-primary" data-act="item-save" id="btn-item-save">Save</button>
+          <button type="button" class="btn-secondary" data-act="item-cancel">Cancel</button>
+        </div>
+      </form>
     </div>
   </section>
 
@@ -937,6 +1031,111 @@ var KITCHEN = (function () {
       if (it.itemId.toLowerCase() === want) return it;
     }
     return null;
+  }
+
+  function itemTypePrefix(type) {
+    var t = canonItemType(type);
+    if (t === 'Finished product') return 'FP-';
+    if (t === 'Ingredient') return 'IN-';
+    if (t === 'Packaging') return 'PK-';
+    return '';
+  }
+
+  function itemIdSlug(name, maxLen) {
+    maxLen = maxLen == null ? 32 : maxLen;
+    var s = String(name == null ? '' : name).toUpperCase();
+    s = s.replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (s.length > maxLen) s = s.slice(0, maxLen).replace(/-+$/, '');
+    return s;
+  }
+
+  function isValidItemId(v) {
+    var s = normalizeItemId(v);
+    if (!s || s.length > 40) return false;
+    return /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(s);
+  }
+
+  function suggestItemId(type, name, items) {
+    var prefix = itemTypePrefix(type);
+    if (!prefix) return '';
+    var slug = itemIdSlug(name, 40 - prefix.length);
+    var base = prefix + (slug || 'ITEM');
+    var taken = {};
+    (items || []).forEach(function (raw) {
+      var id = normalizeItemId((raw && (raw.itemId || raw.id)) || '').toLowerCase();
+      if (id) taken[id] = true;
+    });
+    if (!taken[base.toLowerCase()]) return base;
+    var n = 1;
+    while (n < 1000) {
+      var suffix = '-' + ('000' + n).slice(-3);
+      var room = 40 - suffix.length;
+      var stem = base.length > room ? base.slice(0, room).replace(/-+$/, '') : base;
+      var cand = stem + suffix;
+      if (!taken[cand.toLowerCase()]) return cand;
+      n++;
+    }
+    return '';
+  }
+
+  function validateItem(raw, ctx) {
+    raw = raw || {};
+    ctx = ctx || {};
+    var items = ctx.items || [];
+    var editingId = normalizeItemId(ctx.editingId || '');
+    var existing = editingId ? findItem(items, editingId) : null;
+    if (editingId && !existing) {
+      return { ok: false, field: 'itemId', error: 'This item is no longer in the list. Refresh.', errors: { itemId: 'This item is no longer in the list. Refresh.' } };
+    }
+
+    var errors = {};
+    var name = String(raw.name || raw.itemName || '').trim();
+    if (!name) errors.name = 'Enter an item name';
+
+    var type = canonItemType(raw.type);
+    if (!type) errors.type = 'Pick a type';
+
+    var unit = String(raw.unit || '').trim();
+    if (!unit) errors.unit = 'Enter a unit';
+
+    var low = '';
+    if (raw.lowStock != null && String(raw.lowStock).trim() !== '') {
+      var n = parseQty(raw.lowStock);
+      if (!isFinite(n)) errors.lowStock = 'Enter a number';
+      else if (n < 0) errors.lowStock = 'Low stock cannot be below 0';
+      else low = n;
+    }
+
+    var posProductId = String(raw.posProductId || '').trim();
+    var itemId = existing ? existing.itemId : normalizeItemId(raw.itemId || raw.id);
+    if (!existing) {
+      if (!itemId && type && name) itemId = suggestItemId(type, name, items);
+      if (!itemId) errors.itemId = 'Enter an item ID';
+      else if (!isValidItemId(itemId)) errors.itemId = 'Use letters, numbers and hyphens only';
+      else if (findItem(items, itemId)) errors.itemId = 'This item ID is already used';
+    }
+
+    var order = ['itemId', 'name', 'type', 'unit', 'lowStock', 'posProductId'];
+    var first = '';
+    for (var i = 0; i < order.length; i++) {
+      if (errors[order[i]]) { first = order[i]; break; }
+    }
+    if (first) {
+      return { ok: false, field: first, error: errors[first], errors: errors };
+    }
+
+    return {
+      ok: true,
+      item: {
+        itemId: itemId,
+        name: name,
+        type: type,
+        unit: unit,
+        lowStock: low,
+        posProductId: posProductId,
+        active: raw.active == null ? true : isStaffActive({ active: raw.active })
+      }
+    };
   }
 
   function isLowStock(item, qty) {
@@ -1437,6 +1636,11 @@ var KITCHEN = (function () {
     formatQty: formatQty,
     normalizeItem: normalizeItem,
     findItem: findItem,
+    itemTypePrefix: itemTypePrefix,
+    itemIdSlug: itemIdSlug,
+    isValidItemId: isValidItemId,
+    suggestItemId: suggestItemId,
+    validateItem: validateItem,
     isLowStock: isLowStock,
     stockKey: stockKey,
     computeStock: computeStock,
@@ -1527,6 +1731,10 @@ var KITCHEN_APP = (function () {
     roles: [],
     rolesDraft: [],
     rolesConfirm: false,
+    items: [],
+    itemsFilter: { type: '', q: '' },
+    itemsForm: null,
+    itemsSaving: false,
     stockFilter: { kitchen: '', type: '', q: '' },
     historyFilter: { kitchen: '', direction: '', q: '' }
   };
@@ -1711,6 +1919,8 @@ var KITCHEN_APP = (function () {
       else if (action === 'syncMovements') runner.syncMovements(payload);
       else if (action === 'listRoles') runner.listRoles(payload);
       else if (action === 'saveRoles') runner.saveRoles(payload);
+      else if (action === 'listItems') runner.listItems(payload);
+      else if (action === 'saveItem') runner.saveItem(payload);
       else reject(new Error('Unknown action'));
     });
   }
@@ -2005,6 +2215,11 @@ var KITCHEN_APP = (function () {
     if (name === 'history') loadHistory();
     if (name === 'lowstock') loadLowStock();
     if (name === 'roles') loadRoles();
+    if (name === 'items') {
+      state.itemsForm = null;
+      state.itemsSaving = false;
+      loadItems();
+    }
   }
 
   function renderTopbar(id, extra) {
@@ -2035,7 +2250,7 @@ var KITCHEN_APP = (function () {
   }
 
   function renderTopbars() {
-    ['topbar-login', 'topbar-home', 'topbar-manager', 'topbar-record', 'topbar-stock', 'topbar-history', 'topbar-lowstock', 'topbar-roles'].forEach(function (id) {
+    ['topbar-login', 'topbar-home', 'topbar-manager', 'topbar-record', 'topbar-stock', 'topbar-history', 'topbar-lowstock', 'topbar-roles', 'topbar-items'].forEach(function (id) {
       if ($(id)) renderTopbar(id);
     });
     tickClocks();
@@ -2143,6 +2358,9 @@ var KITCHEN_APP = (function () {
     html += '<button type="button" class="tile" data-act="open-history"><b>Movement history</b><span>Who, when, item, quantity, reason and kitchen</span></button>';
     html += '<button type="button" class="tile" data-act="open-lowstock"><b>Low stock</b><span>At or below the low-stock level</span></button>';
     html += '<button type="button" class="tile" data-act="open-roles"><b>Roles</b><span>Who can record stock in and out</span></button>';
+    if (state.user && KITCHEN.isManagerLevel(state.user)) {
+      html += '<button type="button" class="tile" data-act="open-items"><b>Items</b><span>Products and ingredients on the shared list</span></button>';
+    }
     if (can) {
       html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Record received, purchased or produced items</span></button>';
       html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Record issued, sent, used or waste</span></button>';
@@ -2604,6 +2822,293 @@ var KITCHEN_APP = (function () {
     }).catch(function (err) { setText('e-roles', shortErr(err)); });
   }
 
+  function userIsManager() {
+    return !!(state.user && KITCHEN.isManagerLevel(state.user));
+  }
+
+  function clearItemFormErrors() {
+    ['item-id', 'item-name', 'item-type', 'item-unit', 'item-low', 'item-pos'].forEach(function (id) {
+      var el = $(id); if (el) el.classList.remove('err');
+    });
+    ['e-item-id', 'e-item-name', 'e-item-type', 'e-item-unit', 'e-item-lowStock', 'e-item-posProductId', 'e-item-form'].forEach(function (id) { setText(id, ''); });
+  }
+
+  function applyItemsFilter(rows) {
+    var f = state.itemsFilter || {};
+    var q = String(f.q || '').trim().toLowerCase();
+    var typ = String(f.type || '').trim();
+    return (rows || []).filter(function (it) {
+      if (typ && it.type !== typ) return false;
+      if (q) {
+        var blob = ((it.name || '') + ' ' + (it.itemId || '') + ' ' + (it.type || '') + ' ' + (it.posProductId || '')).toLowerCase();
+        if (blob.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function itemsTable(rows) {
+    if (!rows || !rows.length) return '<p class="empty">No items match.</p>';
+    var html = '<table class="data"><thead><tr>' +
+      '<th>Name</th><th>Item ID</th><th>Type</th><th>Unit</th><th class="num">Low stock</th><th>POS</th><th>Active</th>' +
+      '</tr></thead><tbody>';
+    rows.forEach(function (it) {
+      var inactive = it.active === false ? ' inactive' : '';
+      html += '<tr class="row-link' + inactive + '" data-act="item-edit" data-item="' + escapeAttr(it.itemId) + '">' +
+        '<td><b>' + escapeHtml(it.name) + '</b></td>' +
+        '<td>' + escapeHtml(it.itemId) + '</td>' +
+        '<td>' + escapeHtml(it.type) + '</td>' +
+        '<td>' + escapeHtml(it.unit) + '</td>' +
+        '<td class="num">' + (it.lowStock === '' || it.lowStock == null ? '' : escapeHtml(KITCHEN.formatQty(it.lowStock))) + '</td>' +
+        '<td>' + escapeHtml(it.posProductId || '') + '</td>' +
+        '<td>' + (it.active === false ? '<span class="badge">Inactive</span>' : 'Yes') + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function renderItemsFilters() {
+    var el = $('items-filters');
+    if (!el) return;
+    var f = state.itemsFilter || { type: '', q: '' };
+    var types = ['<option value="">All types</option>'].concat(KITCHEN.ITEM_TYPES.map(function (t) {
+      return '<option value="' + escapeAttr(t) + '"' + (f.type === t ? ' selected' : '') + '>' + escapeHtml(t) + '</option>';
+    }));
+    el.innerHTML =
+      '<label class="field">Search<input type="search" data-act="items-q" placeholder="Name or item ID" value="' + escapeAttr(f.q || '') + '"></label>' +
+      '<label class="field">Type<select data-act="items-type">' + types.join('') + '</select></label>';
+  }
+
+  function renderItemsList() {
+    var el = $('items-table');
+    if (el) el.innerHTML = itemsTable(applyItemsFilter(state.items));
+  }
+
+  function itemsFormOpen() {
+    return !!(state.itemsForm && state.itemsForm.mode);
+  }
+
+  function showItemsMode() {
+    var page = $('items-page');
+    var list = $('items-list-view');
+    var form = $('form-item');
+    var open = itemsFormOpen();
+    if (page) page.classList.toggle('items-form-open', open);
+    if (list) list.hidden = open;
+    if (form) form.hidden = !open;
+    var title = $('items-title');
+    if (title) title.textContent = open ? (state.itemsForm.mode === 'edit' ? 'Edit item' : 'New item') : 'Items';
+  }
+
+  function syncSuggestedItemId() {
+    var form = state.itemsForm;
+    if (!form || form.mode !== 'add' || form.idTouched) return;
+    var name = (($('item-name') || {}).value || '').trim();
+    var typ = (($('item-type') || {}).value || '').trim();
+    var idEl = $('item-id');
+    if (!idEl || idEl.disabled) return;
+    var sug = KITCHEN.suggestItemId(typ, name, state.items);
+    form.suggested = sug;
+    idEl.value = sug || '';
+  }
+
+  function fillItemForm(item) {
+    var adding = !item;
+    $('item-form-title').textContent = adding ? 'New item' : 'Edit item';
+    var idEl = $('item-id');
+    if (idEl) {
+      idEl.value = item ? item.itemId : '';
+      idEl.disabled = !adding;
+    }
+    var hint = $('item-id-hint');
+    if (hint) {
+      hint.textContent = adding
+        ? 'Suggested from the type and name, or type your own. It cannot be changed later.'
+        : 'The item ID cannot be changed, because stock movements already use it.';
+    }
+    var sugBtn = $('btn-item-suggest');
+    if (sugBtn) sugBtn.hidden = !adding;
+    $('item-name').value = item ? (item.name || '') : '';
+    $('item-type').value = item && item.type ? item.type : 'Finished product';
+    $('item-unit').value = item ? (item.unit || '') : 'pcs';
+    $('item-low').value = item && item.lowStock !== '' && item.lowStock != null ? KITCHEN.formatQty(item.lowStock) : '';
+    $('item-pos').value = item ? (item.posProductId || '') : '';
+    $('item-active').checked = item ? item.active !== false : true;
+    var saveBtn = $('btn-item-save');
+    if (saveBtn) saveBtn.disabled = !!state.itemsSaving;
+    clearItemFormErrors();
+    setText('ok-item-form', '');
+    if (adding) syncSuggestedItemId();
+  }
+
+  function openItemForm(item) {
+    if (!userIsManager()) {
+      setText('e-items', 'Only a Manager, Admin or Super Admin can create or edit items.');
+      return;
+    }
+    state.itemsForm = item
+      ? { mode: 'edit', itemId: item.itemId, idTouched: true, suggested: '' }
+      : { mode: 'add', itemId: '', idTouched: false, suggested: '' };
+    setText('e-items', '');
+    setText('ok-items', '');
+    showItemsMode();
+    fillItemForm(item || null);
+    var page = $('items-page');
+    if (page) page.scrollTop = 0;
+    var name = $('item-name');
+    if (name && name.focus) name.focus();
+  }
+
+  function closeItemForm() {
+    state.itemsForm = null;
+    state.itemsSaving = false;
+    showItemsMode();
+    clearItemFormErrors();
+    setText('ok-item-form', '');
+    renderItemsList();
+  }
+
+  function loadItems() {
+    if (!userIsManager()) {
+      setText('e-items', 'Only a Manager, Admin or Super Admin can create or edit items.');
+      var el = $('items-table'); if (el) el.innerHTML = '';
+      var actions = $('items-list-actions'); if (actions) actions.hidden = true;
+      state.itemsForm = null;
+      showItemsMode();
+      return;
+    }
+    var actions = $('items-list-actions'); if (actions) actions.hidden = false;
+    setText('e-items', '');
+    if (!itemsFormOpen()) setText('ok-items', '');
+    renderItemsFilters();
+    showItemsMode();
+    if (!state.online) {
+      setText('e-items', 'The Items page needs internet');
+      var elOff = $('items-table'); if (elOff) elOff.innerHTML = '';
+      return;
+    }
+    if (!itemsFormOpen()) {
+      var el = $('items-table');
+      if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    }
+    api('listItems', authPayload()).then(function (res) {
+      if (!res || !res.ok) { setText('e-items', (res && res.error) || 'Could not load'); return; }
+      state.items = res.items || [];
+      if (!itemsFormOpen()) renderItemsList();
+    }).catch(function (err) { setText('e-items', shortErr(err)); });
+  }
+
+  function useSuggestedItemId() {
+    var form = state.itemsForm;
+    if (!form || form.mode !== 'add') return;
+    var name = (($('item-name') || {}).value || '').trim();
+    var typ = (($('item-type') || {}).value || '').trim();
+    var sug = KITCHEN.suggestItemId(typ, name, state.items);
+    if (!sug) {
+      setText('e-item-id', 'Enter a name and type first');
+      var idEl0 = $('item-id'); if (idEl0) idEl0.classList.add('err');
+      return;
+    }
+    var idEl = $('item-id');
+    if (idEl) {
+      idEl.value = sug;
+      idEl.classList.remove('err');
+    }
+    form.suggested = sug;
+    form.idTouched = true;
+    setText('e-item-id', '');
+  }
+
+  function readItemForm() {
+    return {
+      itemId: (($('item-id') || {}).value || '').trim(),
+      name: (($('item-name') || {}).value || '').trim(),
+      type: (($('item-type') || {}).value || '').trim(),
+      unit: (($('item-unit') || {}).value || '').trim(),
+      lowStock: (($('item-low') || {}).value || '').trim(),
+      posProductId: (($('item-pos') || {}).value || '').trim(),
+      active: !!($('item-active') && $('item-active').checked)
+    };
+  }
+
+  function showItemFieldErrors(errors) {
+    errors = errors || {};
+    var map = {
+      itemId: 'item-id',
+      name: 'item-name',
+      type: 'item-type',
+      unit: 'item-unit',
+      lowStock: 'item-low',
+      posProductId: 'item-pos'
+    };
+    Object.keys(map).forEach(function (field) {
+      var msg = errors[field] || '';
+      setText('e-item-' + field, msg);
+      var el = $(map[field]);
+      if (el) el.classList.toggle('err', !!msg);
+    });
+  }
+
+  function saveItem() {
+    var form = state.itemsForm;
+    if (!form || state.itemsSaving) return;
+    clearItemFormErrors();
+    setText('ok-item-form', '');
+    setText('ok-items', '');
+    setText('e-items', '');
+    if (!userIsManager()) {
+      setText('e-item-form', 'Only a Manager, Admin or Super Admin can create or edit items.');
+      return;
+    }
+    if (!state.online) {
+      setText('e-item-form', 'Saving an item needs internet');
+      return;
+    }
+    var input = readItemForm();
+    var check = KITCHEN.validateItem(input, {
+      items: state.items,
+      editingId: form.mode === 'edit' ? form.itemId : ''
+    });
+    if (!check.ok) {
+      showItemFieldErrors(check.errors || {});
+      if (check.field && !((check.errors || {})[check.field])) setText('e-item-form', check.error || 'Check the form');
+      return;
+    }
+    var payload = authPayload();
+    payload.item = check.item;
+    if (form.mode === 'edit') payload.itemId = form.itemId;
+    state.itemsSaving = true;
+    var saveBtn = $('btn-item-save');
+    if (saveBtn) saveBtn.disabled = true;
+    setText('ok-item-form', 'Saving…');
+    api('saveItem', payload).then(function (res) {
+      state.itemsSaving = false;
+      if (saveBtn) saveBtn.disabled = false;
+      if (!res || !res.ok) {
+        setText('ok-item-form', '');
+        if (res && res.errors) showItemFieldErrors(res.errors);
+        if (!res || !res.errors) setText('e-item-form', (res && res.error) || 'Could not save');
+        else if (res.error && res.field === 'itemId' && !res.errors.itemId) setText('e-item-form', res.error);
+        return;
+      }
+      state.items = res.items || [];
+      var saved = res.saved || {};
+      closeItemForm();
+      setText('ok-items', saved.added
+        ? 'Added ' + (saved.name || 'item') + ' (' + (saved.itemId || '') + ').'
+        : 'Saved ' + (saved.name || 'item') + '.');
+      renderItemsFilters();
+      renderItemsList();
+      refreshConfig(true);
+    }).catch(function (err) {
+      state.itemsSaving = false;
+      if (saveBtn) saveBtn.disabled = false;
+      setText('ok-item-form', '');
+      setText('e-item-form', shortErr(err));
+    });
+  }
+
   /* ---------- events ---------- */
   function onClick(ev) {
     var t = ev.target;
@@ -2674,6 +3179,26 @@ var KITCHEN_APP = (function () {
     if (act === 'open-history') { showScreen('history'); return; }
     if (act === 'open-lowstock') { showScreen('lowstock'); return; }
     if (act === 'open-roles') { showScreen('roles'); return; }
+    if (act === 'open-items') {
+      if (!userIsManager()) {
+        var mid = state.screen === 'manager' ? 'e-manager' : 'e-home';
+        setText(mid, 'Only a Manager, Admin or Super Admin can create or edit items.');
+        return;
+      }
+      showScreen('items');
+      return;
+    }
+    if (act === 'item-new') { openItemForm(null); return; }
+    if (act === 'item-edit') {
+      var editId = actEl.getAttribute('data-item');
+      var found = KITCHEN.findItem(state.items, editId);
+      if (!found) { setText('e-items', 'This item is no longer in the list. Refresh.'); return; }
+      openItemForm(found);
+      return;
+    }
+    if (act === 'item-suggest') { useSuggestedItemId(); return; }
+    if (act === 'item-save') { saveItem(); return; }
+    if (act === 'item-cancel') { closeItemForm(); return; }
     if (act === 'pick-item') {
       var id = actEl.getAttribute('data-item');
       state.record.item = KITCHEN.findItem(state.config.items, id);
@@ -2722,14 +3247,29 @@ var KITCHEN_APP = (function () {
       if (eh) eh.innerHTML = historyTable(applyHistoryFilter(state.movements));
       return;
     }
+    if (act === 'items-type') {
+      state.itemsFilter.type = t.value;
+      renderItemsList();
+      return;
+    }
+    if (act === 'items-q') {
+      state.itemsFilter.q = t.value;
+      renderItemsList();
+      return;
+    }
+    if (t.id === 'item-type') syncSuggestedItemId();
   }
 
   function onInput(ev) {
     var t = ev.target;
     if (!t) return;
     if (t.id === 'record-search') renderItemPicks();
+    if (t.id === 'item-name' || t.id === 'item-type') syncSuggestedItemId();
+    if (t.id === 'item-id' && state.itemsForm && state.itemsForm.mode === 'add') {
+      state.itemsForm.idTouched = true;
+    }
     var act = t.getAttribute('data-act');
-    if (act === 'stock-q' || act === 'history-q') onChange(ev);
+    if (act === 'stock-q' || act === 'history-q' || act === 'items-q') onChange(ev);
   }
 
   function onOnline() {
@@ -2785,6 +3325,13 @@ var KITCHEN_APP = (function () {
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
+    var itemForm = $('form-item');
+    if (itemForm) {
+      itemForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        saveItem();
+      });
+    }
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     setupServiceWorker();
