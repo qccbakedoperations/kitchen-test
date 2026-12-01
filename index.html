@@ -1,0 +1,2801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>[TEST] QCC Kitchen</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ea580c">
+<style>
+:root {
+  --bg: #eef3f1;
+  --card: #ffffff;
+  --ink: #1c2330;
+  --muted: #5c6b7a;
+  --line: #d5dde6;
+  --header: #134e4a;
+  --header-ink: #f8fafc;
+  --accent: #0f766e;
+  --accent-press: #0d5c56;
+  --pay: #15803d;
+  --pay-press: #116c34;
+  --danger: #d33;
+  --danger-bg: #fff4f4;
+  --warn: #b45309;
+  --pending: #c2410c;
+  --shadow: 0 1px 3px rgba(16, 24, 40, .12);
+  --radius: 10px;
+  --tap: 56px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+button, input, select, textarea { font: inherit; }
+button {
+  touch-action: manipulation;
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 700;
+}
+button:disabled { opacity: .45; cursor: default; }
+input, select, textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 12px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+}
+textarea { min-height: 72px; resize: vertical; }
+label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 4px; }
+.etext { color: var(--danger); font-size: 13px; margin-top: 4px; min-height: 0; }
+.oktext { color: #15803d; font-size: 13px; font-weight: 700; margin-top: 4px; }
+.hint { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.err { border-color: var(--danger) !important; background: var(--danger-bg); }
+
+#app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.screen { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.screen.on { display: flex; }
+
+.topbar {
+  flex: 0 0 auto;
+  background: var(--header);
+  color: var(--header-ink);
+  font-size: 14px;
+}
+.topbar-main {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+.idbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  padding: 6px 12px;
+  background: #ecfdf5;
+  color: #1c2330;
+  border-bottom: 2px solid #14b8a6;
+  font-size: 15px;
+}
+.id-item { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.id-item i {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #115e59;
+  margin-right: 6px;
+}
+.id-item b { font-size: 16px; }
+.idmuted { font-weight: 400; color: #78716c; }
+.idclock { margin-left: auto; }
+.topbar .brand { font-weight: 800; letter-spacing: .06em; }
+.topbar .meta { color: #99f6e4; }
+.topbar .spacer { flex: 1; }
+.topbar button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  background: #115e59;
+  color: #fff;
+}
+.topbar button.ghost { background: transparent; color: #ccfbf1; }
+.pending-pill {
+  background: #7c2d12;
+  color: #ffedd5;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.pending-pill.ok { background: #14532d; color: #dcfce7; }
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #22c55e; display: inline-block; margin-right: 6px;
+}
+.dot.off { background: #f97316; }
+
+.banner {
+  display: none;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.banner.on { display: block; }
+.banner.info { background: #ecfdf5; color: #065f46; }
+.banner.warn { background: #fff7ed; color: #9a3412; }
+.banner.bad { background: #fef2f2; color: #b91c1c; }
+
+.center-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  gap: 12px;
+}
+.login-wrap { justify-content: flex-start; padding-top: 12px; }
+.card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: var(--shadow);
+  width: 100%;
+  max-width: 480px;
+}
+.card h1 { margin: 0 0 8px; font-size: 24px; text-align: center; }
+.card .actions, .actions { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.row-actions { flex-direction: row; }
+.row-actions button { flex: 1; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:active { background: var(--accent-press); }
+.btn-in { background: var(--pay); color: #fff; font-size: 20px; min-height: 64px; }
+.btn-in:active { background: var(--pay-press); }
+.btn-out { background: var(--pending); color: #fff; font-size: 20px; min-height: 64px; }
+.btn-out:active { background: #9a3412; }
+.btn-secondary { background: #d9dee6; color: var(--ink); }
+.btn-danger { background: #fee2e2; color: #991b1b; }
+.linkish {
+  background: none; min-height: 36px; color: var(--accent);
+  font-weight: 700; padding: 0; font-size: 14px;
+}
+.linkish.subtle { color: var(--muted); }
+.login-foot { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 14px; }
+
+.pin-dots { display: flex; justify-content: center; gap: 12px; margin: 16px 0; }
+.pin-dots span {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid #94a3b8; background: transparent;
+}
+.pin-dots span.on { background: var(--header); border-color: var(--header); }
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+.keypad button {
+  min-height: 68px;
+  font-size: 24px;
+  background: #f1f5f9;
+  color: var(--ink);
+}
+.keypad button:active { background: #dbe4ee; }
+
+.whatsnew { max-width: 420px; }
+.whatsnew[hidden] { display: none !important; }
+.whatsnew h2 { margin: 0 0 10px; font-size: 18px; }
+.whatsnew-list { font-size: 14px; line-height: 1.45; }
+.whatsnew-ver { margin: 0 0 12px; }
+.whatsnew-ver h3 { margin: 0 0 6px; font-size: 15px; }
+.whatsnew-ver ul { margin: 0; padding-left: 18px; }
+.whatsnew-ver li { margin: 0 0 6px; }
+
+.page-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.page-head h1 { margin: 0; font-size: 22px; }
+.desktop-page { max-width: 1100px; margin: 0 auto; width: 100%; }
+
+.home-tiles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.home-tiles button.tile {
+  display: block;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  min-height: 72px;
+  border-radius: 12px;
+}
+.home-tiles button.tile b { display: block; font-size: 18px; }
+.home-tiles button.tile span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.home-tiles button.tile.in b { color: #15803d; }
+.home-tiles button.tile.out b { color: #c2410c; }
+
+.kitchen-switch { margin: 0 0 10px; }
+.kitchen-switch .seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kitchen-switch button.seg-btn {
+  min-height: 44px;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid var(--line);
+  font-size: 14px;
+}
+.kitchen-switch button.seg-btn.on {
+  background: var(--header);
+  color: #fff;
+  border-color: var(--header);
+}
+
+.form-card { max-width: 560px; }
+.item-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.item-pick {
+  text-align: left;
+  background: #f8fafc;
+  color: var(--ink);
+  min-height: 52px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.item-pick small { display: block; font-weight: 400; color: var(--muted); }
+.item-pick.on { background: #ccfbf1; outline: 2px solid var(--accent); }
+.chosen-item {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #ecfdf5;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.chosen-item[hidden] { display: none !important; }
+
+.onpage-confirm {
+  margin-top: 12px;
+  padding: 14px;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 10px;
+}
+.onpage-confirm[hidden] { display: none !important; }
+.onpage-confirm p { margin: 0 0 10px; }
+.onpage-confirm .actions { margin-top: 8px; }
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.filter-row label { margin: 0; font-size: 12px; }
+.filter-row .field { flex: 1 1 140px; min-width: 120px; }
+.filter-row input, .filter-row select { min-height: 44px; }
+
+.table-wrap { overflow: auto; background: #fff; border-radius: 12px; box-shadow: var(--shadow); }
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+table.data th, table.data td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+table.data th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #f8fafc; position: sticky; top: 0; }
+table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data tr.low td { background: #fff7ed; }
+table.data tr.neg td { background: #fef2f2; }
+table.data .dir-in { color: #15803d; font-weight: 700; }
+table.data .dir-out { color: #c2410c; font-weight: 700; }
+.empty { padding: 24px; color: var(--muted); text-align: center; }
+
+.roles-list { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.role-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow);
+  min-height: 56px;
+}
+.role-row label { margin: 0; flex: 1; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+.role-row input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: 0 0 auto; }
+.role-row .locked { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+.window-guard {
+  position: fixed; inset: 0; z-index: 50000;
+  background: rgba(15, 23, 42, .55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.window-guard[hidden] { display: none !important; }
+
+@media (min-width: 800px) {
+  .home-tiles { grid-template-columns: 1fr 1fr; }
+  .page-wrap { padding: 22px 24px; }
+}
+
+body.is-test {
+  --accent: #ea580c;
+  --accent-press: #c2410c;
+  --header: #9a3412;
+}
+body.is-test { padding-top: 32px; box-sizing: border-box; }
+#test-app-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 40000;
+  height: 32px;
+  line-height: 32px;
+  background: #ea580c;
+  color: #fff;
+  text-align: center;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: .04em;
+  pointer-events: none;
+}
+</style>
+</head>
+<body class="is-test">
+<div id="test-app-bar">TEST APP – not for real kitchen stock</div>
+<div id="window-guard" class="window-guard" hidden>
+  <div class="card">
+    <h1>This app is open in another window</h1>
+    <p class="hint">Use only one window at a time so a stock movement is not saved twice.</p>
+    <div class="actions">
+      <button type="button" class="btn-primary" data-act="takeover">Use this window instead</button>
+    </div>
+  </div>
+</div>
+
+<div id="banner" class="banner"></div>
+<div id="app">
+
+  <section id="screen-login" class="screen">
+    <div class="topbar" id="topbar-login"></div>
+    <div class="center-wrap login-wrap">
+      <div class="card" style="max-width:420px">
+        <h1 id="login-title">Login</h1>
+        <p class="hint" id="login-prompt" style="text-align:center;margin-top:0">Enter your 5-digit employee ID</p>
+        <div id="setup-url-wrap" style="display:none">
+          <label for="setup-url">Google Sheet link (Apps Script web app URL)</label>
+          <input id="setup-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+          <p class="hint">Only change this if the sheet link has moved.</p>
+          <div class="etext" id="e-setup-url"></div>
+        </div>
+        <div class="pin-dots" id="pin-dots" aria-label="Employee ID">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <p class="oktext" id="ok-login" style="text-align:center;min-height:0"></p>
+        <div class="etext" id="e-login" style="text-align:center;min-height:18px;font-weight:700"></div>
+        <div class="keypad" id="pin-pad">
+          <button type="button" data-act="pin" data-k="1">1</button>
+          <button type="button" data-act="pin" data-k="2">2</button>
+          <button type="button" data-act="pin" data-k="3">3</button>
+          <button type="button" data-act="pin" data-k="4">4</button>
+          <button type="button" data-act="pin" data-k="5">5</button>
+          <button type="button" data-act="pin" data-k="6">6</button>
+          <button type="button" data-act="pin" data-k="7">7</button>
+          <button type="button" data-act="pin" data-k="8">8</button>
+          <button type="button" data-act="pin" data-k="9">9</button>
+          <button type="button" data-act="pin-clear">C</button>
+          <button type="button" data-act="pin" data-k="0">0</button>
+          <button type="button" data-act="pin-del">←</button>
+        </div>
+        <div class="login-foot">
+          <button type="button" class="linkish subtle" data-act="whatsnew-open" id="btn-whatsnew">What&rsquo;s new</button>
+          <button type="button" class="linkish subtle" data-act="refresh-config">Refresh staff list</button>
+          <button type="button" class="linkish subtle" data-act="change-staff" id="btn-change-staff">Change staff</button>
+          <button type="button" class="linkish subtle" data-act="unlock-cancel" id="btn-unlock-cancel" style="display:none">Cancel</button>
+        </div>
+      </div>
+      <div class="card whatsnew" id="whatsnew" hidden aria-live="polite">
+        <h2 id="whatsnew-title">What&rsquo;s new in this version</h2>
+        <div class="whatsnew-list" id="whatsnew-list"></div>
+        <button type="button" class="btn-primary" data-act="whatsnew-ok" id="btn-whatsnew-ok">Got it</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-home" class="screen">
+    <div class="topbar" id="topbar-home"></div>
+    <div class="page-wrap">
+      <div class="kitchen-switch" id="home-kitchen-wrap"></div>
+      <p class="etext" id="e-home"></p>
+      <p class="oktext" id="ok-home"></p>
+      <div class="home-tiles" id="tiles-home"></div>
+    </div>
+  </section>
+
+  <section id="screen-manager" class="screen">
+    <div class="topbar" id="topbar-manager"></div>
+    <div class="page-wrap desktop-page">
+      <h1 id="role-home-title-manager">Manager</h1>
+      <p class="hint">Current stock, movement history and low-stock items. Recording uses the same Stock in and Stock out pages as the phone.</p>
+      <p class="etext" id="e-manager"></p>
+      <div class="home-tiles" id="tiles-manager"></div>
+    </div>
+  </section>
+
+  <section id="screen-record" class="screen">
+    <div class="topbar" id="topbar-record"></div>
+    <div class="page-wrap">
+      <div class="page-head">
+        <h1 id="record-title">Stock in</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <p class="hint" id="record-hint">Saved on this phone first, then sent when there is internet.</p>
+      <div class="kitchen-switch" id="record-kitchen-wrap"></div>
+      <form class="card form-card" id="form-record" autocomplete="off">
+        <label for="record-search">Item</label>
+        <input id="record-search" type="search" placeholder="Search by name or item code" autocomplete="off">
+        <div class="etext" id="e-record-item"></div>
+        <div id="record-item-list" class="item-pick-list"></div>
+        <div id="record-chosen" class="chosen-item" hidden></div>
+        <label for="record-qty">Quantity</label>
+        <input id="record-qty" type="text" inputmode="decimal" placeholder="0">
+        <div class="etext" id="e-record-qty"></div>
+        <p class="hint" id="record-stock-hint"></p>
+        <label for="record-reason">Reason</label>
+        <select id="record-reason"></select>
+        <div class="etext" id="e-record-reason"></div>
+        <label for="record-note">Note (optional, required if Other)</label>
+        <textarea id="record-note" rows="2" maxlength="300"></textarea>
+        <div class="etext" id="e-record-note"></div>
+        <div class="etext" id="e-record"></div>
+        <p class="oktext" id="ok-record"></p>
+        <div id="record-confirm" class="onpage-confirm" hidden></div>
+        <div class="actions" id="record-actions">
+          <button type="button" class="btn-primary" data-act="record-review" id="btn-record-review">Review</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section id="screen-stock" class="screen">
+    <div class="topbar" id="topbar-stock"></div>
+    <div class="page-wrap desktop-page">
+      <div class="page-head">
+        <h1>Current stock</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <div class="filter-row" id="stock-filters"></div>
+      <p class="etext" id="e-stock"></p>
+      <p class="oktext" id="ok-stock"></p>
+      <div id="stock-table" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <section id="screen-history" class="screen">
+    <div class="topbar" id="topbar-history"></div>
+    <div class="page-wrap desktop-page">
+      <div class="page-head">
+        <h1>Movement history</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <div class="filter-row" id="history-filters"></div>
+      <p class="etext" id="e-history"></p>
+      <div id="history-table" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <section id="screen-lowstock" class="screen">
+    <div class="topbar" id="topbar-lowstock"></div>
+    <div class="page-wrap desktop-page">
+      <div class="page-head">
+        <h1>Low stock</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <div class="filter-row" id="lowstock-filters"></div>
+      <p class="hint">Items at or below their low-stock level, and any with a quantity below zero.</p>
+      <p class="etext" id="e-lowstock"></p>
+      <div id="lowstock-table" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <section id="screen-roles" class="screen">
+    <div class="topbar" id="topbar-roles"></div>
+    <div class="page-wrap desktop-page">
+      <div class="page-head">
+        <h1>Roles</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <p class="hint">Tick which roles can record stock in and out. Super Admin can always record. Everyone who works at a kitchen can still view that kitchen&rsquo;s stock.</p>
+      <p class="etext" id="e-roles"></p>
+      <p class="oktext" id="ok-roles"></p>
+      <div id="roles-list" class="roles-list"></div>
+      <div id="roles-confirm" class="onpage-confirm" hidden></div>
+      <div class="actions" id="roles-actions"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/**
+ * Shared kitchen stock logic. Plain ES5, no module system.
+ * Used by the Apps Script backend, the web app, and Node tests.
+ * Attaches a KITCHEN object to the global scope (this / window / global).
+ */
+var KITCHEN = (function () {
+  var PIN_LENGTH = 5;
+  var TZ_OFFSET_MINUTES = 480; // Asia/Kuching / Kuala Lumpur (UTC+8)
+  var TZ_NAME = 'Asia/Kuching';
+  var LOGIN_MAX_FAILS = 5;
+  var LOGIN_LOCK_MS = 5 * 60 * 1000;
+  var MAX_DEVICE_LEN = 40;
+  var STAFF_ACTIVE = 'Active';
+  var STAFF_LEFT = 'Left';
+  var STAFF_INACTIVE_MESSAGE = 'This ID is no longer active. Please see your manager.';
+  var DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzyaDQOJxWMtFj4DLxHY0hUQGsyCRXZi9Ui5cdpn6wzlWi9lvtTDoh2F0T6qooKPuCE/exec';
+
+  var ROLE_SUPER_ADMIN = 'SuperAdmin';
+  var ROLE_MANAGER = 'Manager';
+  var ROLE_ADMIN_MANAGER = 'AdminManager';
+  var ROLE_KITCHEN_SUPERVISOR = 'KitchenSupervisor';
+  var ROLE_STOREKEEPER = 'Storekeeper';
+  var ROLE_KITCHEN_STAFF = 'KitchenStaff';
+
+  var ROLE_LABELS = {
+    SuperAdmin: 'Super Admin',
+    Manager: 'Manager',
+    AdminManager: 'Admin/Manager',
+    KitchenSupervisor: 'Kitchen Supervisor',
+    Storekeeper: 'Storekeeper',
+    KitchenStaff: 'Kitchen Staff'
+  };
+  var ROLE_ORDER = ['SuperAdmin', 'Manager', 'AdminManager', 'KitchenSupervisor', 'Storekeeper', 'KitchenStaff'];
+  var DEFAULT_RECORD_ROLES = ['SuperAdmin', 'Manager', 'AdminManager', 'KitchenSupervisor', 'Storekeeper'];
+  var FLOOR_ROLES = ['KitchenSupervisor', 'Storekeeper', 'KitchenStaff'];
+  var MANAGER_ROLES = ['SuperAdmin', 'Manager', 'AdminManager'];
+  var SCREEN_FOR_ROLE = {
+    SuperAdmin: 'manager',
+    Manager: 'manager',
+    AdminManager: 'manager',
+    KitchenSupervisor: 'home',
+    Storekeeper: 'home',
+    KitchenStaff: 'home'
+  };
+
+  var ITEM_TYPES = ['Finished product', 'Ingredient', 'Packaging'];
+  var DIR_IN = 'In';
+  var DIR_OUT = 'Out';
+  var REASONS_IN = ['Received', 'Purchased', 'Produced', 'Returned', 'Adjustment', 'Other'];
+  var REASONS_OUT = ['Issued', 'Sent', 'Used', 'Damaged', 'Expired', 'Waste', 'Adjustment', 'Other'];
+
+  var KITCHEN_INANAM = 'Inanam Capital';
+  var KITCHEN_SEMENYIH = 'Semenyih';
+  var DEFAULT_KITCHENS = [
+    { name: KITCHEN_INANAM, region: 'East', supplies: 'All outlets in Sabah and Labuan' },
+    { name: KITCHEN_SEMENYIH, region: 'West', supplies: 'All outlets in Semenanjung Malaysia' }
+  ];
+
+  var NOTES_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function fail(field, error) {
+    return { ok: false, field: field, error: error };
+  }
+
+  function parseList(s) {
+    return String(s == null ? '' : s)
+      .split(',')
+      .map(function (x) { return x.trim(); })
+      .filter(function (x) { return x.length > 0; });
+  }
+
+  function isAllKitchens(listStr) {
+    var list = parseList(listStr);
+    if (!list.length) return false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].toLowerCase() === 'all') return true;
+    }
+    return false;
+  }
+
+  function kitchenMatch(listStr, kitchen) {
+    if (isAllKitchens(listStr)) return true;
+    var list = parseList(listStr);
+    var target = String(kitchen || '').trim().toLowerCase();
+    if (!target) return false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].toLowerCase() === target) return true;
+    }
+    return false;
+  }
+
+  function kitchensOverlap(a, b) {
+    if (isAllKitchens(a) || isAllKitchens(b)) return true;
+    var la = parseList(a).map(function (x) { return x.toLowerCase(); });
+    var lb = parseList(b).map(function (x) { return x.toLowerCase(); });
+    for (var i = 0; i < la.length; i++) {
+      if (lb.indexOf(la[i]) >= 0) return true;
+    }
+    return false;
+  }
+
+  function canonRegion(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s) return 'East';
+    if (/^(w|west|west malaysia|peninsular|peninsular malaysia|semenanjung|semenanjung malaysia)$/.test(s)) return 'West';
+    return 'East';
+  }
+
+  function regionLabel(r) {
+    return canonRegion(r) === 'West' ? 'West Malaysia' : 'East Malaysia';
+  }
+
+  function normalizePin(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
+    s = s.replace(/\D/g, '');
+    if (s.length > 0 && s.length < PIN_LENGTH) {
+      s = (new Array(PIN_LENGTH + 1).join('0') + s).slice(-PIN_LENGTH);
+    }
+    return s;
+  }
+
+  function canonRole(r) {
+    var s = String(r == null ? '' : r).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
+    if (s === 'super admin' || s === 'superadmin' || s === 'founder') return ROLE_SUPER_ADMIN;
+    if (s === 'admin/manager' || s === 'admin manager' || s === 'admin-manager' || s === 'adminmanager' || s === 'admin') return ROLE_ADMIN_MANAGER;
+    if (s === 'manager') return ROLE_MANAGER;
+    if (s === 'kitchen supervisor' || s === 'kitchensupervisor' || s === 'supervisor') return ROLE_KITCHEN_SUPERVISOR;
+    if (s === 'storekeeper' || s === 'store keeper' || s === 'store-keeper') return ROLE_STOREKEEPER;
+    if (s === 'kitchen staff' || s === 'kitchenstaff' || s === 'staff') return ROLE_KITCHEN_STAFF;
+    return ROLE_KITCHEN_STAFF;
+  }
+
+  function roleLabel(role) {
+    return ROLE_LABELS[canonRole(role)] || 'Kitchen Staff';
+  }
+
+  function parseRoleChoice(v) {
+    return canonRole(v);
+  }
+
+  function screenForRole(role) {
+    return SCREEN_FOR_ROLE[canonRole(role)] || 'home';
+  }
+
+  function isSuperAdmin(staff) {
+    return !!(staff && canonRole(staff.role) === ROLE_SUPER_ADMIN);
+  }
+
+  function isManagerLevel(staff) {
+    if (!staff) return false;
+    var r = canonRole(staff.role);
+    return MANAGER_ROLES.indexOf(r) >= 0;
+  }
+
+  function isFloorRole(role) {
+    return FLOOR_ROLES.indexOf(canonRole(role)) >= 0;
+  }
+
+  function canLoginOffline(role) {
+    return isFloorRole(role);
+  }
+
+  function isStaffActive(v) {
+    if (v == null) return false;
+    var a = (typeof v === 'object') ? v.active : v;
+    if (a === false || a === 0) return false;
+    if (a === true || a === 1) return true;
+    var s = String(a == null ? '' : a).trim().toLowerCase();
+    if (!s) return true;
+    if (s === 'left' || s === 'false' || s === 'inactive' || s === 'no' || s === '0') return false;
+    return true;
+  }
+
+  function staffKitchenField(staff) {
+    if (!staff) return '';
+    if (staff.kitchens != null && String(staff.kitchens).trim()) return staff.kitchens;
+    if (staff.outlets != null) return staff.outlets;
+    return '';
+  }
+
+  function knownKitchenNames(kitchens) {
+    return (kitchens || DEFAULT_KITCHENS).map(function (k) {
+      return typeof k === 'string' ? k : String(k && k.name || '').trim();
+    }).filter(function (n) { return n; });
+  }
+
+  function findKitchen(kitchens, name) {
+    var want = String(name || '').trim().toLowerCase();
+    if (!want) return null;
+    var list = kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS;
+    for (var i = 0; i < list.length; i++) {
+      var n = typeof list[i] === 'string' ? list[i] : String(list[i].name || '').trim();
+      if (n.toLowerCase() === want) return typeof list[i] === 'string' ? { name: list[i] } : list[i];
+    }
+    return null;
+  }
+
+  function assignedKitchenNames(staff, kitchens) {
+    var field = staffKitchenField(staff);
+    var known = knownKitchenNames(kitchens);
+    if (isAllKitchens(field)) return known.slice();
+    var names = parseList(field);
+    var out = [];
+    names.forEach(function (n) {
+      var k = findKitchen(kitchens, n);
+      if (k && out.indexOf(k.name) < 0) out.push(k.name);
+    });
+    return out;
+  }
+
+  function canSeeAllKitchens(staff, kitchens) {
+    if (!staff) return false;
+    if (!isManagerLevel(staff)) return false;
+    if (isSuperAdmin(staff) && (isAllKitchens(staffKitchenField(staff)) || !String(staffKitchenField(staff) || '').trim())) return true;
+    if (isAllKitchens(staffKitchenField(staff))) return true;
+    var assigned = assignedKitchenNames(staff, kitchens);
+    var known = knownKitchenNames(kitchens);
+    if (!known.length) return false;
+    return known.every(function (n) { return assigned.indexOf(n) >= 0; });
+  }
+
+  function visibleKitchens(staff, kitchens) {
+    var known = (kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS).map(function (k) {
+      return typeof k === 'string' ? { name: k } : k;
+    });
+    if (!staff) return [];
+    if (canSeeAllKitchens(staff, kitchens)) return known;
+    var assigned = assignedKitchenNames(staff, kitchens);
+    return known.filter(function (k) { return assigned.indexOf(k.name) >= 0; });
+  }
+
+  function canViewKitchen(staff, kitchen, kitchens) {
+    if (!staff || !kitchen) return false;
+    var vis = visibleKitchens(staff, kitchens);
+    var want = String(kitchen).trim().toLowerCase();
+    for (var i = 0; i < vis.length; i++) {
+      if (String(vis[i].name).trim().toLowerCase() === want) return true;
+    }
+    return false;
+  }
+
+  function defaultRolePermissions() {
+    return ROLE_ORDER.map(function (role) {
+      return {
+        role: role,
+        label: ROLE_LABELS[role],
+        canRecord: DEFAULT_RECORD_ROLES.indexOf(role) >= 0,
+        locked: role === ROLE_SUPER_ADMIN
+      };
+    });
+  }
+
+  function normalizeRolePermission(row) {
+    var role = canonRole(row && (row.role || row.label));
+    var can = row && row.canRecord;
+    if (can === true || can === 1) can = true;
+    else if (can === false || can === 0) can = false;
+    else {
+      var s = String(can == null ? '' : can).trim().toLowerCase();
+      can = s === 'true' || s === 'yes' || s === '1' || s === 'tick' || s === 'ticked';
+    }
+    if (role === ROLE_SUPER_ADMIN) can = true;
+    return {
+      role: role,
+      label: ROLE_LABELS[role],
+      canRecord: !!can,
+      locked: role === ROLE_SUPER_ADMIN
+    };
+  }
+
+  function mergeRolePermissions(rows) {
+    var map = {};
+    defaultRolePermissions().forEach(function (p) { map[p.role] = p; });
+    (rows || []).forEach(function (raw) {
+      var n = normalizeRolePermission(raw);
+      map[n.role] = n;
+    });
+    return ROLE_ORDER.map(function (r) { return map[r]; });
+  }
+
+  function canRecordStock(staff, permissions) {
+    if (!staff || !isStaffActive(staff)) return false;
+    if (isSuperAdmin(staff)) return true;
+    var role = canonRole(staff.role);
+    var list = mergeRolePermissions(permissions);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].role === role) return !!list[i].canRecord;
+    }
+    return false;
+  }
+
+  function canonItemType(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (s === 'finished product' || s === 'finished products' || s === 'product' || s === 'finished' || s === 'fg') return 'Finished product';
+    if (s === 'ingredient' || s === 'ingredients' || s === 'raw' || s === 'rm') return 'Ingredient';
+    if (s === 'packaging' || s === 'package' || s === 'packing' || s === 'pack') return 'Packaging';
+    return '';
+  }
+
+  function canonDirection(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (s === 'in' || s === 'stock in' || s === 'received' || s === '+') return DIR_IN;
+    if (s === 'out' || s === 'stock out' || s === 'issued' || s === '-') return DIR_OUT;
+    return '';
+  }
+
+  function reasonsFor(direction) {
+    return canonDirection(direction) === DIR_OUT ? REASONS_OUT.slice() : REASONS_IN.slice();
+  }
+
+  function canonReason(direction, reason) {
+    var list = reasonsFor(direction);
+    var s = String(reason == null ? '' : reason).trim().toLowerCase();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].toLowerCase() === s) return list[i];
+    }
+    return '';
+  }
+
+  function normalizeItemId(v) {
+    return String(v == null ? '' : v).trim();
+  }
+
+  function parseQty(v) {
+    if (v == null || v === '') return NaN;
+    if (typeof v === 'number') return v;
+    var s = String(v).trim().replace(/,/g, '');
+    if (!s) return NaN;
+    var n = Number(s);
+    return n;
+  }
+
+  function formatQty(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return '';
+    var r = Math.round(n * 1000) / 1000;
+    if (r === 0) return '0';
+    var s = String(r);
+    if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s;
+  }
+
+  function normalizeItem(row) {
+    row = row || {};
+    var low = row.lowStock == null || row.lowStock === '' ? '' : parseQty(row.lowStock);
+    if (low === '' || !isFinite(low) || low < 0) low = '';
+    return {
+      itemId: normalizeItemId(row.itemId || row.id),
+      name: String(row.name || row.itemName || '').trim(),
+      type: canonItemType(row.type) || String(row.type || '').trim(),
+      unit: String(row.unit || '').trim() || 'pcs',
+      lowStock: low === '' ? '' : low,
+      posProductId: String(row.posProductId || '').trim(),
+      active: row.active == null ? true : isStaffActive({ active: row.active })
+    };
+  }
+
+  function findItem(items, itemId) {
+    var want = normalizeItemId(itemId).toLowerCase();
+    if (!want) return null;
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = normalizeItem(items[i]);
+      if (it.itemId.toLowerCase() === want) return it;
+    }
+    return null;
+  }
+
+  function isLowStock(item, qty) {
+    if (!item) return false;
+    var low = item.lowStock;
+    if (low === '' || low == null || !isFinite(Number(low))) return false;
+    var q = Number(qty);
+    if (!isFinite(q)) q = 0;
+    return q <= Number(low);
+  }
+
+  function stockKey(kitchen, itemId) {
+    return String(kitchen || '').trim().toLowerCase() + '::' + normalizeItemId(itemId).toLowerCase();
+  }
+
+  function computeStock(items, movements, kitchen) {
+    var wantKitchen = kitchen ? String(kitchen).trim().toLowerCase() : '';
+    var qtyMap = {};
+    (movements || []).forEach(function (m) {
+      var dir = canonDirection(m.direction || m.type);
+      var q = parseQty(m.qty);
+      if (!dir || !isFinite(q) || q <= 0) return;
+      var k = String(m.kitchen || '').trim();
+      if (wantKitchen && k.toLowerCase() !== wantKitchen) return;
+      var id = normalizeItemId(m.itemId);
+      if (!id || !k) return;
+      var key = stockKey(k, id);
+      if (!qtyMap[key]) qtyMap[key] = { kitchen: k, itemId: id, qty: 0 };
+      qtyMap[key].qty += dir === DIR_IN ? q : -q;
+    });
+    var out = [];
+    var seen = {};
+    var kitchenNames = kitchen ? [kitchen] : [];
+    if (!kitchen) {
+      (movements || []).forEach(function (m) {
+        var k = String(m.kitchen || '').trim();
+        if (k && kitchenNames.indexOf(k) < 0) kitchenNames.push(k);
+      });
+    }
+    function addRow(kName, item, qty) {
+      var key = stockKey(kName, item.itemId);
+      if (seen[key]) return;
+      seen[key] = true;
+      var rounded = Math.round(Number(qty) * 1000) / 1000;
+      out.push({
+        kitchen: kName,
+        itemId: item.itemId,
+        name: item.name,
+        type: item.type,
+        unit: item.unit,
+        qty: rounded,
+        lowStock: item.lowStock,
+        isLow: isLowStock(item, rounded),
+        isNegative: rounded < 0,
+        posProductId: item.posProductId || ''
+      });
+    }
+    (items || []).forEach(function (raw) {
+      var item = normalizeItem(raw);
+      if (!item.itemId || !item.active) return;
+      var ks = kitchen ? [kitchen] : kitchenNames.slice();
+      if (!ks.length) return;
+      ks.forEach(function (kName) {
+        var rec = qtyMap[stockKey(kName, item.itemId)];
+        addRow(kName, item, rec ? rec.qty : 0);
+      });
+    });
+    // Include leftover movement rows for unknown/inactive items so history still adds up
+    Object.keys(qtyMap).forEach(function (key) {
+      if (seen[key]) return;
+      var rec = qtyMap[key];
+      var item = findItem(items, rec.itemId) || { itemId: rec.itemId, name: rec.itemId, type: '', unit: '', lowStock: '', active: false, posProductId: '' };
+      addRow(rec.kitchen, item, rec.qty);
+    });
+    out.sort(function (a, b) {
+      var k = String(a.kitchen).localeCompare(String(b.kitchen));
+      if (k) return k;
+      var t = String(a.type).localeCompare(String(b.type));
+      if (t) return t;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    return out;
+  }
+
+  function filterLowStock(rows) {
+    return (rows || []).filter(function (r) { return r && (r.isLow || r.isNegative); });
+  }
+
+  function currentQty(stockRows, kitchen, itemId) {
+    var key = stockKey(kitchen, itemId);
+    for (var i = 0; i < (stockRows || []).length; i++) {
+      var r = stockRows[i];
+      if (stockKey(r.kitchen, r.itemId) === key) return Number(r.qty) || 0;
+    }
+    return 0;
+  }
+
+  function malaysiaParts(d) {
+    d = d ? new Date(d) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    var utc = d.getTime() + d.getTimezoneOffset() * 60000;
+    var local = new Date(utc + TZ_OFFSET_MINUTES * 60000);
+    return {
+      y: local.getFullYear(),
+      m: local.getMonth() + 1,
+      day: local.getDate(),
+      hh: local.getHours(),
+      mm: local.getMinutes(),
+      ss: local.getSeconds()
+    };
+  }
+
+  function pad2(n) { return ('0' + n).slice(-2); }
+
+  function malaysiaDate(d) {
+    var p = malaysiaParts(d);
+    return p.y + '-' + pad2(p.m) + '-' + pad2(p.day);
+  }
+
+  function malaysiaTime(d) {
+    var p = malaysiaParts(d);
+    return pad2(p.hh) + ':' + pad2(p.mm);
+  }
+
+  function malaysiaDateTime(d) {
+    return malaysiaDate(d) + ' ' + malaysiaTime(d);
+  }
+
+  function formatClock(d) {
+    var p = malaysiaParts(d);
+    var h = p.hh % 12;
+    if (h === 0) h = 12;
+    var ampm = p.hh >= 12 ? 'PM' : 'AM';
+    return h + ':' + pad2(p.mm) + ' ' + ampm;
+  }
+
+  function isYmd(s) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  }
+
+  function formatNotesDate(ymd) {
+    if (!isYmd(ymd)) return '';
+    var p = ymd.split('-');
+    var mon = NOTES_MONTHS[Number(p[1]) - 1] || p[1];
+    return Number(p[2]) + ' ' + mon + ' ' + p[0];
+  }
+
+  function newMovementId() {
+    var t = Date.now().toString(16);
+    var r = Math.floor(Math.random() * 0x100000000).toString(16);
+    return 'm-' + t + '-' + r;
+  }
+
+  function cleanDeviceName(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, MAX_DEVICE_LEN);
+  }
+
+  function normalizeMovement(raw) {
+    raw = raw || {};
+    var dir = canonDirection(raw.direction || raw.type);
+    var qty = parseQty(raw.qty);
+    return {
+      movementId: String(raw.movementId || raw.id || '').trim(),
+      kitchen: String(raw.kitchen || '').trim(),
+      itemId: normalizeItemId(raw.itemId),
+      name: String(raw.name || raw.itemName || '').trim(),
+      type: canonItemType(raw.type) || String(raw.type || '').trim(),
+      unit: String(raw.unit || '').trim(),
+      direction: dir,
+      qty: isFinite(qty) ? qty : NaN,
+      reason: canonReason(dir, raw.reason) || String(raw.reason || '').trim(),
+      note: String(raw.note || '').trim(),
+      staffId: normalizePin(raw.staffId || raw.employeeId),
+      staffName: String(raw.staffName || raw.nameOfStaff || '').trim(),
+      device: cleanDeviceName(raw.device),
+      deviceAt: raw.deviceAt || raw.timestamp || '',
+      workDate: raw.workDate || raw.date || ''
+    };
+  }
+
+  function validateMovement(raw, ctx) {
+    ctx = ctx || {};
+    var m = normalizeMovement(raw);
+    if (!m.movementId) return fail('movementId', 'Missing movement ID');
+    if (!m.kitchen) return fail('kitchen', 'Pick a kitchen');
+    if (!findKitchen(ctx.kitchens, m.kitchen)) return fail('kitchen', 'Unknown kitchen');
+    if (ctx.staff && !canViewKitchen(ctx.staff, m.kitchen, ctx.kitchens)) {
+      return fail('kitchen', 'You can only record stock at your kitchen');
+    }
+    if (ctx.staff && ctx.checkRecord !== false && !canRecordStock(ctx.staff, ctx.permissions)) {
+      return fail('forbidden', 'Your role cannot record stock in or out');
+    }
+    var item = findItem(ctx.items, m.itemId);
+    if (!m.itemId) return fail('itemId', 'Pick an item');
+    if (!item) return fail('itemId', 'Unknown item');
+    if (!item.active) return fail('itemId', 'This item is no longer active');
+    if (!m.direction) return fail('direction', 'Choose In or Out');
+    if (!isFinite(m.qty) || m.qty <= 0) return fail('qty', 'Enter a quantity greater than 0');
+    var reason = canonReason(m.direction, m.reason);
+    if (!reason) return fail('reason', 'Pick a reason');
+    m.reason = reason;
+    if (reason === 'Other' && !m.note) return fail('note', 'Add a note when the reason is Other');
+    m.name = item.name;
+    m.type = item.type;
+    m.unit = item.unit;
+    if (!isYmd(m.workDate)) {
+      m.workDate = malaysiaDate(m.deviceAt || new Date());
+    }
+    return { ok: true, movement: m, item: item };
+  }
+
+  function sha256Hex(str) {
+    var K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x3c6ef372,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    function rotr(n, x) { return (x >>> n) | (x << (32 - n)); }
+    function utf8(s) {
+      s = String(s);
+      var b = [];
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (c < 0x80) b.push(c);
+        else if (c < 0x800) b.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+        else if (c >= 0xd800 && c <= 0xdbff) {
+          i++;
+          var c2 = 65536 + ((c & 0x3ff) << 10) + (s.charCodeAt(i) & 0x3ff);
+          b.push(0xf0 | (c2 >> 18), 0x80 | ((c2 >> 12) & 0x3f), 0x80 | ((c2 >> 6) & 0x3f), 0x80 | (c2 & 0x3f));
+        } else b.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+      }
+      return b;
+    }
+    var bytes = utf8(str);
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while ((bytes.length % 64) !== 56) bytes.push(0);
+    for (var hi = 24; hi >= 0; hi -= 8) bytes.push((Math.floor(bitLen / 4294967296) >>> hi) & 0xff);
+    for (var lo = 24; lo >= 0; lo -= 8) bytes.push((bitLen >>> lo) & 0xff);
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var W = new Array(64);
+    for (var off = 0; off < bytes.length; off += 64) {
+      var t;
+      for (t = 0; t < 16; t++) {
+        var j = off + t * 4;
+        W[t] = ((bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3]) >>> 0;
+      }
+      for (t = 16; t < 64; t++) {
+        var s0 = rotr(7, W[t - 15]) ^ rotr(18, W[t - 15]) ^ (W[t - 15] >>> 3);
+        var s1 = rotr(17, W[t - 2]) ^ rotr(19, W[t - 2]) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+        var ch = (e & f) ^ (~e & g);
+        var temp1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+        var S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var temp2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + temp1) >>> 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0;
+      H[3] = (H[3] + d) >>> 0; H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+      H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var hex = '';
+    for (var i = 0; i < 8; i++) hex += ('00000000' + H[i].toString(16)).slice(-8);
+    return hex;
+  }
+
+  function hashPin(pin, salt) {
+    return sha256Hex(String(salt || '') + String(pin || ''));
+  }
+
+  function cleanStaffPins(list) {
+    var out = [];
+    (list || []).forEach(function (s) {
+      var copy = {};
+      Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
+      var pin = normalizePin(copy.id || copy.pin);
+      var problem = '';
+      if (!pin) problem = 'No ID';
+      else if (pin.length !== PIN_LENGTH) problem = 'ID must be 5 digits';
+      else {
+        for (var i = 0; i < out.length; i++) {
+          if (out[i].id === pin) {
+            problem = 'Duplicate ID';
+            break;
+          }
+        }
+      }
+      copy.id = problem ? '' : pin;
+      copy.pin = copy.id;
+      copy.problem = problem;
+      out.push(copy);
+    });
+    return out;
+  }
+
+  function publicStaffView(list) {
+    return (list || []).map(function (s) {
+      return {
+        name: s.name,
+        pinHash: s.pinHash || '',
+        kitchens: staffKitchenField(s),
+        role: canonRole(s.role),
+        active: isStaffActive(s)
+      };
+    }).filter(function (s) { return String(s.name || '').trim(); });
+  }
+
+  /**
+   * Offline login against the hashed list cached on the device.
+   * Only floor roles (storekeeper, kitchen supervisor, kitchen staff) are
+   * in that list. Managers must be online.
+   */
+  function checkStaffLogin(pin, staffList, salt) {
+    var p = String(pin == null ? '' : pin).trim();
+    if (!/^\d{5}$/.test(p)) return { ok: false, reason: 'wrong' };
+    if (!salt) return { ok: false, reason: 'wrong' };
+    var hash = hashPin(p, salt);
+    var list = staffList || [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || !String(s.name || '').trim()) continue;
+      if (String(s.pinHash || '').toLowerCase() !== hash) continue;
+      if (!canLoginOffline(s.role)) return { ok: false, reason: 'offline-manager' };
+      if (!isStaffActive(s)) return { ok: false, reason: 'inactive', error: STAFF_INACTIVE_MESSAGE };
+      var role = canonRole(s.role);
+      return {
+        ok: true,
+        source: 'staff',
+        name: String(s.name).trim(),
+        id: p,
+        role: role,
+        screen: screenForRole(role),
+        kitchens: staffKitchenField(s),
+        active: true
+      };
+    }
+    return { ok: false, reason: 'wrong' };
+  }
+
+  function loginErrorText(reason) {
+    if (reason === 'offline-manager') return 'Manager login needs internet';
+    if (reason === 'offline-admin') return 'Admin/Manager login needs internet';
+    if (reason === 'offline-superadmin') return 'Super Admin login needs internet';
+    if (reason === 'locked') return 'Too many tries. Try again in 5 minutes.';
+    if (reason === 'inactive') return STAFF_INACTIVE_MESSAGE;
+    if (reason === 'bound') return 'This phone is set up for another staff member. Use Change staff (needs internet).';
+    if (reason === 'offline-bind') return 'Setting up this phone needs internet.';
+    if (reason === 'offline-change-staff') return 'Change staff needs internet.';
+    if (reason === 'offline-items') return 'Loading the item list needs internet the first time.';
+    return 'Wrong code';
+  }
+
+  function resolveApiUrl(saved) {
+    var raw = String(saved == null ? '' : saved).trim();
+    if (!raw) raw = DEFAULT_API_URL;
+    return raw.replace(/\/+$/, '');
+  }
+
+  function isApiUrlUnset(url) {
+    var u = String(url || '').trim();
+    if (!u) return true;
+    var realTok = ['__', 'KITCHEN_API_URL', '__'].join('');
+    var testTok = ['__', 'TEST_API_URL', '__'].join('');
+    return u.indexOf(realTok) >= 0 || u.indexOf(testTok) >= 0;
+  }
+
+  var APP_VERSION = 1;
+  var RELEASE_NOTES = [
+    {
+      version: 1,
+      date: '2026-12-01',
+      notes: [
+        'Record stock in and out at the two central kitchens: Inanam Capital (Sabah and Labuan) and Semenyih (Semenanjung). Each kitchen has its own quantities.',
+        'The storekeeper can record on a phone, even with no signal, after the item list has loaded once. The same movement is never counted twice.',
+        'Managers can see current stock, every movement, and items that are at or below their low-stock level, on an office desktop.',
+        'Who can record is set on the Roles page. Super Admin, Manager, Admin/Manager, Kitchen Supervisor and Storekeeper start with a tick. Everyone who works at that kitchen can view its stock.'
+      ]
+    }
+  ];
+  var NOTES_BASELINE_VERSION = 0;
+  var LS_SEEN_NOTES = 'kitchen_test_seen_notes_version';
+  var LS_APP_UPDATED = 'kitchen_test_app_updated';
+  var APP_UPDATED_NOTE = 'App updated to the latest version.';
+
+  function parseSeenVersion(raw) {
+    var t = String(raw == null ? '' : raw).trim();
+    if (!/^\d{1,4}$/.test(t)) return null;
+    return parseInt(t, 10);
+  }
+
+  function seenNotesAtBoot(ctx) {
+    ctx = ctx || {};
+    var current = Number(ctx.current) || APP_VERSION;
+    var stored = parseSeenVersion(ctx.raw);
+    if (stored != null) return { seen: Math.min(stored, current), fresh: false, store: stored > current ? current : null };
+    if (ctx.hasSetup) return { seen: Math.min(NOTES_BASELINE_VERSION, current), fresh: false, store: null };
+    return { seen: current, fresh: true, store: current };
+  }
+
+  function sortNotesNewestFirst(list) {
+    return (list || []).filter(function (n) { return n && isFinite(Number(n.version)); })
+      .slice().sort(function (a, b) { return Number(b.version) - Number(a.version); });
+  }
+
+  function unseenReleaseNotes(seen, current, list) {
+    var from = Number(seen);
+    if (!isFinite(from)) from = NOTES_BASELINE_VERSION;
+    var to = current == null ? APP_VERSION : Number(current);
+    return sortNotesNewestFirst(list || RELEASE_NOTES).filter(function (n) {
+      var v = Number(n.version);
+      return v > from && v <= to;
+    });
+  }
+
+  function recentReleaseNotes(current, list, count) {
+    var to = current == null ? APP_VERSION : Number(current);
+    var n = count == null ? 3 : count;
+    return sortNotesNewestFirst(list || RELEASE_NOTES).filter(function (note) {
+      return Number(note.version) <= to;
+    }).slice(0, n);
+  }
+
+  var api = {
+    PIN_LENGTH: PIN_LENGTH,
+    TZ_OFFSET_MINUTES: TZ_OFFSET_MINUTES,
+    TZ_NAME: TZ_NAME,
+    LOGIN_MAX_FAILS: LOGIN_MAX_FAILS,
+    LOGIN_LOCK_MS: LOGIN_LOCK_MS,
+    MAX_DEVICE_LEN: MAX_DEVICE_LEN,
+    STAFF_ACTIVE: STAFF_ACTIVE,
+    STAFF_LEFT: STAFF_LEFT,
+    STAFF_INACTIVE_MESSAGE: STAFF_INACTIVE_MESSAGE,
+    DEFAULT_API_URL: DEFAULT_API_URL,
+    ROLE_ORDER: ROLE_ORDER,
+    ROLE_LABELS: ROLE_LABELS,
+    DEFAULT_RECORD_ROLES: DEFAULT_RECORD_ROLES,
+    FLOOR_ROLES: FLOOR_ROLES,
+    MANAGER_ROLES: MANAGER_ROLES,
+    ITEM_TYPES: ITEM_TYPES,
+    DIR_IN: DIR_IN,
+    DIR_OUT: DIR_OUT,
+    REASONS_IN: REASONS_IN,
+    REASONS_OUT: REASONS_OUT,
+    KITCHEN_INANAM: KITCHEN_INANAM,
+    KITCHEN_SEMENYIH: KITCHEN_SEMENYIH,
+    DEFAULT_KITCHENS: DEFAULT_KITCHENS,
+    APP_VERSION: APP_VERSION,
+    RELEASE_NOTES: RELEASE_NOTES,
+    NOTES_BASELINE_VERSION: NOTES_BASELINE_VERSION,
+    LS_SEEN_NOTES: LS_SEEN_NOTES,
+    LS_APP_UPDATED: LS_APP_UPDATED,
+    APP_UPDATED_NOTE: APP_UPDATED_NOTE,
+    parseList: parseList,
+    isAllKitchens: isAllKitchens,
+    kitchenMatch: kitchenMatch,
+    kitchensOverlap: kitchensOverlap,
+    canonRegion: canonRegion,
+    regionLabel: regionLabel,
+    normalizePin: normalizePin,
+    canonRole: canonRole,
+    roleLabel: roleLabel,
+    parseRoleChoice: parseRoleChoice,
+    screenForRole: screenForRole,
+    isSuperAdmin: isSuperAdmin,
+    isManagerLevel: isManagerLevel,
+    isFloorRole: isFloorRole,
+    canLoginOffline: canLoginOffline,
+    isStaffActive: isStaffActive,
+    staffKitchenField: staffKitchenField,
+    findKitchen: findKitchen,
+    assignedKitchenNames: assignedKitchenNames,
+    canSeeAllKitchens: canSeeAllKitchens,
+    visibleKitchens: visibleKitchens,
+    canViewKitchen: canViewKitchen,
+    defaultRolePermissions: defaultRolePermissions,
+    normalizeRolePermission: normalizeRolePermission,
+    mergeRolePermissions: mergeRolePermissions,
+    canRecordStock: canRecordStock,
+    canonItemType: canonItemType,
+    canonDirection: canonDirection,
+    reasonsFor: reasonsFor,
+    canonReason: canonReason,
+    normalizeItemId: normalizeItemId,
+    parseQty: parseQty,
+    formatQty: formatQty,
+    normalizeItem: normalizeItem,
+    findItem: findItem,
+    isLowStock: isLowStock,
+    stockKey: stockKey,
+    computeStock: computeStock,
+    filterLowStock: filterLowStock,
+    currentQty: currentQty,
+    malaysiaDate: malaysiaDate,
+    malaysiaTime: malaysiaTime,
+    malaysiaDateTime: malaysiaDateTime,
+    formatClock: formatClock,
+    isYmd: isYmd,
+    formatNotesDate: formatNotesDate,
+    newMovementId: newMovementId,
+    cleanDeviceName: cleanDeviceName,
+    normalizeMovement: normalizeMovement,
+    validateMovement: validateMovement,
+    sha256Hex: sha256Hex,
+    hashPin: hashPin,
+    cleanStaffPins: cleanStaffPins,
+    publicStaffView: publicStaffView,
+    checkStaffLogin: checkStaffLogin,
+    loginErrorText: loginErrorText,
+    resolveApiUrl: resolveApiUrl,
+    isApiUrlUnset: isApiUrlUnset,
+    parseSeenVersion: parseSeenVersion,
+    seenNotesAtBoot: seenNotesAtBoot,
+    sortNotesNewestFirst: sortNotesNewestFirst,
+    unseenReleaseNotes: unseenReleaseNotes,
+    recentReleaseNotes: recentReleaseNotes
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  return api;
+})();
+
+
+/**
+ * QCC Kitchen web app. Plain ES5. Booted by KITCHEN_APP.boot({ mode }).
+ */
+var KITCHEN_APP = (function () {
+  var DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzyaDQOJxWMtFj4DLxHY0hUQGsyCRXZi9Ui5cdpn6wzlWi9lvtTDoh2F0T6qooKPuCE/exec';
+  var LS_URL = 'kitchen_test_api_url';
+  var LS_DEVICE = 'kitchen_test_device';
+  var LS_DEVICE_ID = 'kitchen_test_device_id';
+  var LS_BOUND_ID = 'kitchen_test_bound_id';
+  var LS_BOUND_NAME = 'kitchen_test_bound_name';
+  var LS_BOUND_ACTIVE = 'kitchen_test_bound_active';
+  var LS_CONFIG = 'kitchen_test_config';
+  var LS_FAILS = 'kitchen_test_login_fails';
+  var LS_QUEUE = 'kitchen_test_queue';
+  var LS_STOCK = 'kitchen_test_stock';
+  var LS_KITCHEN = 'kitchen_test_selected';
+  var LS_SEEN_NOTES = 'kitchen_test_seen_notes_version';
+  var LS_APP_UPDATED = 'kitchen_test_app_updated';
+  var ACTIVE_LOCK_NAME = 'qcc-kitchen-test-active';
+  var ACTIVE_CHANNEL_NAME = 'qcc-kitchen-test';
+  var LS_ACTIVE_WINDOW = 'kitchen_test_active_window';
+  var LS_ACTIVE_YIELD = 'kitchen_test_active_yield';
+  var LS_ACTIVE_HOLD = 'kitchen_test_active_hold';
+
+  var mode = 'standalone';
+  var clockTimer = null;
+  var guard = { blocked: false, held: false, channel: null };
+  var state = {
+    screen: 'login',
+    pin: '',
+    user: null,
+    device: '',
+    deviceId: '',
+    boundId: '',
+    boundName: '',
+    boundActive: true,
+    apiUrl: '',
+    config: { kitchens: [], staff: [], items: [], permissions: [], pinSalt: '', fetchedAt: null },
+    online: typeof navigator === 'undefined' ? true : navigator.onLine,
+    pendingCount: 0,
+    syncing: false,
+    whatsnew: null,
+    notesSeen: null,
+    unlock: false,
+    loginPurpose: 'session',
+    kitchen: '',
+    record: { direction: 'In', item: null, confirm: false },
+    stock: [],
+    movements: [],
+    lowStock: [],
+    roles: [],
+    rolesDraft: [],
+    rolesConfirm: false,
+    stockFilter: { kitchen: '', type: '', q: '' },
+    historyFilter: { kitchen: '', direction: '', q: '' }
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function escapeAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function escapeHtml(s) { return escapeAttr(s).replace(/'/g, '&#39;'); }
+  function setText(id, t) { var el = $(id); if (el) el.textContent = t || ''; }
+  function show(el, on) { if (el) el.hidden = !on; }
+
+  function setBanner(kind, text) {
+    var el = $('banner');
+    if (!el) return;
+    if (!text) { el.className = 'banner'; el.textContent = ''; return; }
+    el.className = 'banner on ' + (kind || 'info');
+    el.textContent = text;
+  }
+
+  function updateOnlineBanner() {
+    if (!state.online) setBanner('warn', 'No internet. You can still record; it will be sent later.');
+    else if (state.pendingCount) setBanner('info', state.pendingCount + ' movement' + (state.pendingCount === 1 ? '' : 's') + ' waiting to send');
+    else setBanner('', '');
+  }
+
+  /* ---------- window guard ---------- */
+  function myWindowId() {
+    if (!state._wid) state._wid = String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+    return state._wid;
+  }
+  function showGuard(on) {
+    guard.blocked = !!on;
+    var el = $('window-guard');
+    if (el) el.hidden = !on;
+  }
+  function claimWindow() {
+    try { localStorage.setItem(LS_ACTIVE_WINDOW, myWindowId()); } catch (e) {}
+    guard.held = true;
+    showGuard(false);
+    if (guard.channel) {
+      try { guard.channel.postMessage({ type: 'claimed', id: myWindowId() }); } catch (e) {}
+    }
+  }
+  function setupGuard() {
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        guard.channel = new BroadcastChannel(ACTIVE_CHANNEL_NAME);
+        guard.channel.onmessage = function (ev) {
+          var d = ev && ev.data;
+          if (d && d.type === 'claimed' && d.id !== myWindowId() && state.user) showGuard(true);
+        };
+      }
+    } catch (e) { guard.channel = null; }
+    claimWindow();
+  }
+
+  /* ---------- storage / config ---------- */
+  function loadPersisted() {
+    try {
+      state.apiUrl = localStorage.getItem(LS_URL) || '';
+      state.device = localStorage.getItem(LS_DEVICE) || '';
+      state.deviceId = localStorage.getItem(LS_DEVICE_ID) || '';
+      state.boundId = localStorage.getItem(LS_BOUND_ID) || '';
+      state.boundName = localStorage.getItem(LS_BOUND_NAME) || '';
+      var ba = localStorage.getItem(LS_BOUND_ACTIVE);
+      state.boundActive = ba !== 'false';
+      state.kitchen = localStorage.getItem(LS_KITCHEN) || '';
+      var raw = localStorage.getItem(LS_CONFIG);
+      if (raw) {
+        var cfg = JSON.parse(raw);
+        if (cfg && typeof cfg === 'object') state.config = cfg;
+      }
+    } catch (e) {}
+    if (!state.deviceId) {
+      state.deviceId = 'dev-' + Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
+      try { localStorage.setItem(LS_DEVICE_ID, state.deviceId); } catch (e2) {}
+    }
+    state.pendingCount = queueRows().length;
+  }
+
+  function saveBound(id, name, active) {
+    state.boundId = id || '';
+    state.boundName = name || '';
+    state.boundActive = active !== false;
+    try {
+      localStorage.setItem(LS_BOUND_ID, state.boundId);
+      localStorage.setItem(LS_BOUND_NAME, state.boundName);
+      localStorage.setItem(LS_BOUND_ACTIVE, state.boundActive ? 'true' : 'false');
+    } catch (e) {}
+  }
+
+  function saveSelectedKitchen(name) {
+    state.kitchen = name || '';
+    try { localStorage.setItem(LS_KITCHEN, state.kitchen); } catch (e) {}
+  }
+
+  function saveConfig(cfg) {
+    if (!cfg) return;
+    state.config = {
+      kitchens: cfg.kitchens || [],
+      staff: cfg.staff || [],
+      items: cfg.items || [],
+      permissions: cfg.permissions || [],
+      pinSalt: cfg.pinSalt || '',
+      fetchedAt: new Date().toISOString(),
+      tz: cfg.tz || KITCHEN.TZ_NAME
+    };
+    try { localStorage.setItem(LS_CONFIG, JSON.stringify(state.config)); } catch (e) {}
+  }
+
+  function cacheStock(rows) {
+    try { localStorage.setItem(LS_STOCK, JSON.stringify(rows || [])); } catch (e) {}
+  }
+  function cachedStock() {
+    try { return JSON.parse(localStorage.getItem(LS_STOCK) || '[]'); } catch (e) { return []; }
+  }
+
+  function queueRows() {
+    try { return JSON.parse(localStorage.getItem(LS_QUEUE) || '[]'); } catch (e) { return []; }
+  }
+  function writeQueue(rows) {
+    localStorage.setItem(LS_QUEUE, JSON.stringify(rows || []));
+    state.pendingCount = (rows || []).length;
+    updatePendingPills();
+    updateOnlineBanner();
+  }
+  function enqueueMovement(m) {
+    var rows = queueRows();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].movementId === m.movementId) return;
+    }
+    rows.push(m);
+    writeQueue(rows);
+  }
+
+  /* ---------- API ---------- */
+  function canGas() {
+    return mode !== 'standalone' && typeof google !== 'undefined' && google.script && google.script.run;
+  }
+  function apiUrl() {
+    return KITCHEN.resolveApiUrl(state.apiUrl || localStorage.getItem(LS_URL) || DEFAULT_API_URL);
+  }
+  function isApiReady() {
+    return canGas() || !KITCHEN.isApiUrlUnset(apiUrl());
+  }
+  function api(action, payload) {
+    payload = payload || {};
+    if (canGas()) return gasRun(action, payload);
+    var url = apiUrl();
+    if (!url || KITCHEN.isApiUrlUnset(url)) return Promise.reject(new Error('Sheet link not set yet'));
+    if (action === 'getConfig' || action === 'config' || action === 'ping') {
+      var q = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'action=' + encodeURIComponent(action === 'getConfig' ? 'config' : action);
+      return fetch(q, { method: 'GET', credentials: 'omit' }).then(readJson);
+    }
+    var body = {};
+    Object.keys(payload).forEach(function (k) { body[k] = payload[k]; });
+    body.action = action === 'getConfig' ? 'config' : action;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      credentials: 'omit'
+    }).then(readJson);
+  }
+  function readJson(res) {
+    return res.text().then(function (t) {
+      try { return JSON.parse(t); }
+      catch (e) { throw new Error('Unexpected response from the server'); }
+    });
+  }
+  function gasRun(action, payload) {
+    return new Promise(function (resolve, reject) {
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      if (action === 'getConfig' || action === 'config' || action === 'ping') runner.getConfig();
+      else if (action === 'checkLogin' || action === 'login') runner.checkLogin(payload);
+      else if (action === 'getStock') runner.getStock(payload);
+      else if (action === 'getMovements') runner.getMovements(payload);
+      else if (action === 'getLowStock') runner.getLowStock(payload);
+      else if (action === 'syncMovements') runner.syncMovements(payload);
+      else if (action === 'listRoles') runner.listRoles(payload);
+      else if (action === 'saveRoles') runner.saveRoles(payload);
+      else reject(new Error('Unknown action'));
+    });
+  }
+  function shortErr(err) {
+    var m = String(err && err.message ? err.message : err || 'Something went wrong');
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No internet';
+    return m;
+  }
+  function authPayload() {
+    return { pinHash: state.user && state.user.pinHash, deviceId: state.deviceId };
+  }
+
+  function refreshConfig(force) {
+    if (!isApiReady()) return Promise.resolve(false);
+    return api('getConfig').then(function (res) {
+      if (res && res.ok) { saveConfig(res); return true; }
+      return false;
+    }).catch(function () { return false; });
+  }
+
+  /* ---------- login ---------- */
+  function loginFails() {
+    try { return JSON.parse(localStorage.getItem(LS_FAILS) || '{"n":0,"until":0}'); } catch (e) { return { n: 0, until: 0 }; }
+  }
+  function writeFails(rec) { try { localStorage.setItem(LS_FAILS, JSON.stringify(rec)); } catch (e) {} }
+  function isLocked() {
+    var rec = loginFails();
+    if (rec.until && Date.now() >= rec.until) { writeFails({ n: 0, until: 0 }); return false; }
+    return !!(rec.until && Date.now() < rec.until);
+  }
+  function bumpLock() {
+    var rec = loginFails();
+    rec.n = (rec.n || 0) + 1;
+    if (rec.n >= KITCHEN.LOGIN_MAX_FAILS) {
+      rec.until = Date.now() + KITCHEN.LOGIN_LOCK_MS;
+      rec.n = 0;
+    }
+    writeFails(rec);
+  }
+  function clearLock() { writeFails({ n: 0, until: 0 }); }
+
+  function renderPinDots() {
+    var wrap = $('pin-dots');
+    if (!wrap) return;
+    var spans = wrap.querySelectorAll('span');
+    for (var i = 0; i < spans.length; i++) spans[i].className = i < state.pin.length ? 'on' : '';
+  }
+
+  function boundOfflineLogin(pin) {
+    if (state.boundId && pin !== state.boundId) {
+      var list = state.config.staff || [];
+      var hash = state.config.pinSalt ? KITCHEN.hashPin(pin, state.config.pinSalt) : '';
+      var found = null;
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].pinHash || '').toLowerCase() === hash) { found = list[i]; break; }
+      }
+      if (found && KITCHEN.canLoginOffline(found.role)) {
+        return { ok: false, reason: 'bound', error: KITCHEN.loginErrorText('bound') };
+      }
+    }
+    if (state.boundId && pin !== state.boundId) {
+      // Managers are not in the offline list; treat as needs internet / wrong
+      return { ok: false, reason: 'wrong' };
+    }
+    return KITCHEN.checkStaffLogin(pin, state.config.staff || [], state.config.pinSalt);
+  }
+
+  function tryOnlineLogin(pin) {
+    if (!isApiReady() && mode === 'standalone') {
+      return Promise.resolve({ ok: false, reason: 'wrong', error: 'Sheet link not set yet' });
+    }
+    var go = function () {
+      return api('checkLogin', {
+        pinHash: KITCHEN.hashPin(pin, state.config.pinSalt || ''),
+        deviceId: state.deviceId
+      }).then(function (res) {
+        if (!res || !res.ok) return res || { ok: false, reason: 'wrong' };
+        res.id = res.id || pin;
+        return res;
+      });
+    };
+    if (state.config.pinSalt) return go();
+    return refreshConfig(true).then(function () { return go(); });
+  }
+
+  function finishLogin(found, bindPhone) {
+    clearLock();
+    setText('e-login', '');
+    if (bindPhone || !state.boundId) saveBound(found.id, found.name, true);
+    if (found.id === state.boundId) saveBound(found.id, found.name, true);
+    enterSession(found);
+  }
+
+  function refreshStockCache() {
+    if (!state.online || !state.user) return Promise.resolve();
+    return api('getStock', authPayload()).then(function (res) {
+      if (res && res.ok) {
+        state.stock = res.stock || [];
+        cacheStock(state.stock);
+        if (typeof res.canRecord === 'boolean') state.user.canRecord = res.canRecord;
+        if (state.screen === 'record') updateStockHint();
+      }
+    }).catch(function () {});
+  }
+
+  function enterSession(found) {
+    state.loginPurpose = 'session';
+    state.pin = '';
+    renderPinDots();
+    state.user = {
+      name: found.name,
+      id: found.id,
+      role: KITCHEN.canonRole(found.role),
+      kitchens: found.kitchens || found.outlets || '',
+      canRecord: typeof found.canRecord === 'boolean' ? found.canRecord : KITCHEN.canRecordStock(found, state.config.permissions),
+      pinHash: state.config.pinSalt && found.id ? KITCHEN.hashPin(found.id, state.config.pinSalt) : (found.pinHash || '')
+    };
+    pickDefaultKitchen();
+    showScreen(KITCHEN.screenForRole(state.user.role));
+    syncPending();
+    if (state.online) {
+      refreshConfig(true);
+      refreshStockCache();
+    }
+  }
+
+  function doLogout() {
+    state.user = null;
+    state.pin = '';
+    state.record = { direction: 'In', item: null, confirm: false };
+    state.loginPurpose = state.boundId ? 'session' : 'bind';
+    showScreen('login');
+  }
+
+  function pickDefaultKitchen() {
+    var vis = userKitchens();
+    if (!vis.length) { saveSelectedKitchen(''); return; }
+    var cur = state.kitchen;
+    for (var i = 0; i < vis.length; i++) {
+      if (vis[i].name === cur) return;
+    }
+    saveSelectedKitchen(vis[0].name);
+  }
+
+  function userKitchens() {
+    return KITCHEN.visibleKitchens(state.user, state.config.kitchens || []);
+  }
+
+  function userCanRecord() {
+    if (!state.user) return false;
+    if (typeof state.user.canRecord === 'boolean' && state.online === false) {
+      return state.user.canRecord || KITCHEN.canRecordStock(state.user, state.config.permissions);
+    }
+    return KITCHEN.canRecordStock(state.user, state.config.permissions);
+  }
+
+  function submitPin() {
+    var pin = state.pin;
+    state.pin = '';
+    renderPinDots();
+    setText('ok-login', '');
+    if (isLocked()) {
+      setText('e-login', KITCHEN.loginErrorText('locked'));
+      return;
+    }
+    if (!/^\d{5}$/.test(pin)) {
+      setText('e-login', 'Enter your 5-digit employee ID');
+      return;
+    }
+    if (state.unlock && pin === state.boundId) {
+      state.unlock = false;
+      $('btn-unlock-cancel').style.display = 'none';
+    }
+    if (state.loginPurpose === 'change-staff') {
+      if (!state.online) { setText('e-login', KITCHEN.loginErrorText('offline-change-staff')); return; }
+      setText('e-login', 'Checking…');
+      tryOnlineLogin(pin).then(function (res) {
+        if (res && res.ok) {
+          saveBound(res.id, res.name, true);
+          finishLogin(res, true);
+          return;
+        }
+        if (res && res.reason === 'locked') { setText('e-login', KITCHEN.loginErrorText('locked')); return; }
+        bumpLock();
+        setText('e-login', (res && res.error) || KITCHEN.loginErrorText(res && res.reason));
+      }).catch(function (err) {
+        bumpLock();
+        setText('e-login', shortErr(err));
+      });
+      return;
+    }
+    if (state.online && isApiReady()) {
+      setText('e-login', 'Checking…');
+      tryOnlineLogin(pin).then(function (res) {
+        if (res && res.ok) {
+          var role = KITCHEN.canonRole(res.role);
+          if (state.boundId && res.id !== state.boundId && KITCHEN.canLoginOffline(role) && state.loginPurpose !== 'change-staff') {
+            setText('e-login', KITCHEN.loginErrorText('bound'));
+            return;
+          }
+          finishLogin(res, !state.boundId);
+          return;
+        }
+        if (res && res.reason === 'locked') { setText('e-login', KITCHEN.loginErrorText('locked')); return; }
+        if (res && res.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
+        var offline = boundOfflineLogin(pin);
+        if (offline.ok) { finishLogin(offline, false); return; }
+        if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
+        bumpLock();
+        setText('e-login', (res && res.error) || KITCHEN.loginErrorText(res && res.reason));
+      }).catch(function () {
+        var offline = boundOfflineLogin(pin);
+        if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
+        if (offline.ok) { finishLogin(offline, false); return; }
+        bumpLock();
+        if (offline.reason === 'bound') setText('e-login', offline.error);
+        else setText('e-login', KITCHEN.loginErrorText(offline.reason === 'wrong' ? 'wrong' : offline.reason) + (offline.reason === 'wrong' ? '. Manager, Admin/Manager or Super Admin login needs internet.' : ''));
+      });
+      return;
+    }
+    if (!state.boundId) {
+      setText('e-login', KITCHEN.loginErrorText('offline-bind'));
+      return;
+    }
+    var offline = boundOfflineLogin(pin);
+    if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
+    if (offline.ok) { finishLogin(offline, false); return; }
+    bumpLock();
+    if (offline.reason === 'bound') setText('e-login', offline.error);
+    else setText('e-login', KITCHEN.loginErrorText('wrong') + '. Manager, Admin/Manager or Super Admin login needs internet.');
+  }
+
+  /* ---------- sync ---------- */
+  function syncPending() {
+    if (state.syncing || !state.online || !state.user) return Promise.resolve();
+    var rows = queueRows();
+    if (!rows.length) return Promise.resolve();
+    state.syncing = true;
+    updatePendingPills();
+    var payload = authPayload();
+    payload.movements = rows;
+    return api('syncMovements', payload).then(function (res) {
+      state.syncing = false;
+      if (!res) { updatePendingPills(); return; }
+      var done = {};
+      (res.saved || []).concat(res.skipped || []).forEach(function (id) { done[id] = true; });
+      var errMap = {};
+      (res.errors || []).forEach(function (e) { if (e && e.movementId) errMap[e.movementId] = e.error; });
+      var left = [];
+      rows.forEach(function (m) {
+        if (done[m.movementId]) return;
+        if (errMap[m.movementId]) m._error = errMap[m.movementId];
+        left.push(m);
+      });
+      writeQueue(left);
+      if (res.saved && res.saved.length && state.screen === 'stock') loadStock();
+      updatePendingPills();
+    }).catch(function () {
+      state.syncing = false;
+      updatePendingPills();
+    });
+  }
+
+  function updatePendingPills() {
+    var n = state.pendingCount;
+    document.querySelectorAll('[data-pending-pill]').forEach(function (el) {
+      if (!n) { el.textContent = 'All sent'; el.className = 'pending-pill ok'; }
+      else if (state.syncing) { el.textContent = 'Sending…'; el.className = 'pending-pill'; }
+      else { el.textContent = n + ' to send'; el.className = 'pending-pill'; }
+    });
+    updateOnlineBanner();
+    renderTopbars();
+  }
+
+  /* ---------- UI render ---------- */
+  function roleHome() {
+    return state.user ? KITCHEN.screenForRole(state.user.role) : 'login';
+  }
+
+  function showScreen(name) {
+    state.screen = name;
+    var screens = document.querySelectorAll('.screen');
+    for (var i = 0; i < screens.length; i++) {
+      screens[i].classList.toggle('on', screens[i].id === 'screen-' + name);
+    }
+    renderTopbars();
+    if (name === 'login') renderLogin();
+    if (name === 'home') renderHome();
+    if (name === 'manager') renderManager();
+    if (name === 'record') renderRecord();
+    if (name === 'stock') loadStock();
+    if (name === 'history') loadHistory();
+    if (name === 'lowstock') loadLowStock();
+    if (name === 'roles') loadRoles();
+  }
+
+  function renderTopbar(id, extra) {
+    var el = $(id);
+    if (!el) return;
+    var online = state.online;
+    var user = state.user;
+    var brand = '<span class="brand">[TEST] Kitchen</span>';
+    var meta = '<span class="meta"><span class="dot' + (online ? '' : ' off') + '"></span>' + (online ? 'Online' : 'Offline') + '</span>';
+    var pending = '<span class="pending-pill' + (state.pendingCount ? '' : ' ok') + '" data-pending-pill>' +
+      (state.pendingCount ? (state.syncing ? 'Sending…' : state.pendingCount + ' to send') : 'All sent') + '</span>';
+    var right = '';
+    if (user) {
+      right = pending + '<span class="spacer"></span><button type="button" class="ghost" data-act="logout">Log out</button>';
+    }
+    var clock = '<span class="id-item idclock"><i>Time</i><b id="live-clock-' + escapeAttr(id) + '">' + escapeHtml(KITCHEN.formatClock(new Date())) + '</b></span>';
+    var idbar = '';
+    if (user) {
+      idbar = '<div class="idbar">' +
+        '<span class="id-item"><i>Name</i><b>' + escapeHtml(user.name) + '</b></span>' +
+        '<span class="id-item"><i>ID</i><b>' + escapeHtml(user.id) + '</b></span>' +
+        '<span class="id-item"><i>Role</i><b>' + escapeHtml(KITCHEN.roleLabel(user.role)) + '</b></span>' +
+        (state.kitchen ? '<span class="id-item"><i>Kitchen</i><b>' + escapeHtml(state.kitchen) + '</b></span>' : '') +
+        clock +
+        '</div>';
+    }
+    el.innerHTML = '<div class="topbar-main">' + brand + meta + right + '</div>' + idbar;
+  }
+
+  function renderTopbars() {
+    ['topbar-login', 'topbar-home', 'topbar-manager', 'topbar-record', 'topbar-stock', 'topbar-history', 'topbar-lowstock', 'topbar-roles'].forEach(function (id) {
+      if ($(id)) renderTopbar(id);
+    });
+    tickClocks();
+  }
+
+  function tickClocks() {
+    var t = KITCHEN.formatClock(new Date());
+    var nodes = document.querySelectorAll('[id^="live-clock-"]');
+    for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t;
+  }
+
+  function renderLogin() {
+    var first = !state.boundId;
+    $('login-title').textContent = state.loginPurpose === 'change-staff' ? 'Change staff' : (first ? 'Set up this phone' : 'Login');
+    $('login-prompt').textContent = first
+      ? 'Enter your 5-digit employee ID. This phone will be tied to you.'
+      : (state.boundName ? ('Welcome back, ' + state.boundName + '. Enter your 5-digit employee ID') : 'Enter your 5-digit employee ID');
+    var urlWrap = $('setup-url-wrap');
+    var showUrl = mode === 'standalone' && KITCHEN.isApiUrlUnset(apiUrl());
+    if (urlWrap) urlWrap.style.display = showUrl ? 'block' : 'none';
+    if (showUrl) {
+      var inp = $('setup-url');
+      if (inp && !inp.value) inp.value = state.apiUrl || '';
+    }
+    var change = $('btn-change-staff');
+    if (change) change.style.display = state.boundId && state.loginPurpose !== 'change-staff' ? '' : 'none';
+    var cancel = $('btn-unlock-cancel');
+    if (cancel) cancel.style.display = state.loginPurpose === 'change-staff' ? '' : 'none';
+    renderPinDots();
+    renderWhatsNew();
+  }
+
+  function renderWhatsNew() {
+    var box = $('whatsnew');
+    if (!box) return;
+    if (!state.whatsnew) { box.hidden = true; return; }
+    box.hidden = false;
+    var notes = state.whatsnew;
+    var html = '';
+    notes.forEach(function (n) {
+      html += '<div class="whatsnew-ver"><h3>Version ' + escapeHtml(n.version) + (n.date ? ' · ' + escapeHtml(KITCHEN.formatNotesDate(n.date)) : '') + '</h3><ul>';
+      (n.notes || []).forEach(function (t) { html += '<li>' + escapeHtml(t) + '</li>'; });
+      html += '</ul></div>';
+    });
+    $('whatsnew-list').innerHTML = html;
+  }
+
+  function openWhatsNew(all) {
+    var list = all
+      ? KITCHEN.recentReleaseNotes(KITCHEN.APP_VERSION, KITCHEN.RELEASE_NOTES, 5)
+      : KITCHEN.unseenReleaseNotes(state.notesSeen, KITCHEN.APP_VERSION, KITCHEN.RELEASE_NOTES);
+    if (!list.length) list = KITCHEN.recentReleaseNotes(KITCHEN.APP_VERSION, KITCHEN.RELEASE_NOTES, 1);
+    state.whatsnew = list;
+    renderWhatsNew();
+  }
+
+  function closeWhatsNew() {
+    state.whatsnew = null;
+    state.notesSeen = KITCHEN.APP_VERSION;
+    try { localStorage.setItem(LS_SEEN_NOTES, String(KITCHEN.APP_VERSION)); } catch (e) {}
+    renderWhatsNew();
+  }
+
+  function kitchenSwitcherHtml(idPrefix) {
+    var vis = userKitchens();
+    if (!vis.length) return '<p class="etext">You are not assigned to a kitchen.</p>';
+    if (vis.length === 1) {
+      return '<p class="hint">Kitchen: <b>' + escapeHtml(vis[0].name) + '</b>' +
+        (vis[0].supplies ? ' — ' + escapeHtml(vis[0].supplies) : '') + '</p>';
+    }
+    var btns = vis.map(function (k) {
+      var on = k.name === state.kitchen ? ' on' : '';
+      return '<button type="button" class="seg-btn' + on + '" data-act="pick-kitchen" data-kitchen="' + escapeAttr(k.name) + '">' + escapeHtml(k.name) + '</button>';
+    }).join('');
+    return '<div class="seg">' + btns + '</div>';
+  }
+
+  function renderHome() {
+    var wrap = $('home-kitchen-wrap');
+    if (wrap) wrap.innerHTML = kitchenSwitcherHtml();
+    setText('e-home', '');
+    setText('ok-home', '');
+    var tiles = $('tiles-home');
+    if (!tiles) return;
+    var can = userCanRecord();
+    var html = '';
+    if (can) {
+      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Received, purchased, produced or returned</span></button>';
+      html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Issued, sent, used, damaged or waste</span></button>';
+    }
+    html += '<button type="button" class="tile" data-act="open-stock"><b>Current stock</b><span>What is on hand at this kitchen</span></button>';
+    tiles.innerHTML = html;
+    if (!can) setText('e-home', 'Your role can view stock but cannot record in or out.');
+    if (!(state.config.items || []).length) {
+      setText('e-home', KITCHEN.loginErrorText('offline-items'));
+    }
+  }
+
+  function renderManager() {
+    var tiles = $('tiles-manager');
+    if (!tiles) return;
+    var can = userCanRecord();
+    var html = '';
+    html += '<button type="button" class="tile" data-act="open-stock"><b>Current stock</b><span>On hand at each kitchen you can see</span></button>';
+    html += '<button type="button" class="tile" data-act="open-history"><b>Movement history</b><span>Who, when, item, quantity, reason and kitchen</span></button>';
+    html += '<button type="button" class="tile" data-act="open-lowstock"><b>Low stock</b><span>At or below the low-stock level</span></button>';
+    html += '<button type="button" class="tile" data-act="open-roles"><b>Roles</b><span>Who can record stock in and out</span></button>';
+    if (can) {
+      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Record received, purchased or produced items</span></button>';
+      html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Record issued, sent, used or waste</span></button>';
+    }
+    tiles.innerHTML = html;
+  }
+
+  function startRecord(direction) {
+    if (!userCanRecord()) {
+      var id = state.screen === 'manager' ? 'e-manager' : 'e-home';
+      setText(id, 'Your role cannot record stock in or out.');
+      return;
+    }
+    if (!(state.config.items || []).length) {
+      var id2 = state.screen === 'manager' ? 'e-manager' : 'e-home';
+      setText(id2, KITCHEN.loginErrorText('offline-items'));
+      return;
+    }
+    state.record = { direction: direction, item: null, confirm: false, search: '' };
+    var qty = $('record-qty'); if (qty) qty.value = '';
+    var note = $('record-note'); if (note) note.value = '';
+    var search = $('record-search'); if (search) search.value = '';
+    showScreen('record');
+    refreshStockCache();
+  }
+
+  function renderRecord() {
+    var dir = state.record.direction === KITCHEN.DIR_OUT ? KITCHEN.DIR_OUT : KITCHEN.DIR_IN;
+    $('record-title').textContent = dir === KITCHEN.DIR_OUT ? 'Stock out' : 'Stock in';
+    var wrap = $('record-kitchen-wrap');
+    if (wrap) wrap.innerHTML = kitchenSwitcherHtml();
+    setText('e-record', '');
+    setText('ok-record', '');
+    ['e-record-item', 'e-record-qty', 'e-record-reason', 'e-record-note'].forEach(function (id) { setText(id, ''); });
+    var sel = $('record-reason');
+    if (sel) {
+      var reasons = KITCHEN.reasonsFor(dir);
+      var cur = sel.value;
+      sel.innerHTML = reasons.map(function (r) {
+        return '<option value="' + escapeAttr(r) + '"' + (r === cur ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
+      }).join('');
+      if (!cur) sel.selectedIndex = 0;
+    }
+    renderItemPicks();
+    renderChosen();
+    renderRecordConfirm();
+    updateStockHint();
+  }
+
+  function itemMatches(it, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    return (it.name || '').toLowerCase().indexOf(q) >= 0 || (it.itemId || '').toLowerCase().indexOf(q) >= 0;
+  }
+
+  function renderItemPicks() {
+    var list = $('record-item-list');
+    if (!list) return;
+    var q = (($('record-search') || {}).value || '').trim();
+    state.record.search = q;
+    var items = (state.config.items || []).filter(function (it) { return itemMatches(it, q); });
+    if (!items.length) {
+      list.innerHTML = '<p class="hint">No items match.</p>';
+      return;
+    }
+    list.innerHTML = items.slice(0, 40).map(function (it) {
+      var on = state.record.item && state.record.item.itemId === it.itemId ? ' on' : '';
+      return '<button type="button" class="item-pick' + on + '" data-act="pick-item" data-item="' + escapeAttr(it.itemId) + '">' +
+        escapeHtml(it.name) + '<small>' + escapeHtml(it.itemId) + ' · ' + escapeHtml(it.type) + ' · ' + escapeHtml(it.unit) + '</small></button>';
+    }).join('');
+  }
+
+  function renderChosen() {
+    var box = $('record-chosen');
+    if (!box) return;
+    var it = state.record.item;
+    if (!it) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = escapeHtml(it.name) + ' <span class="idmuted">(' + escapeHtml(it.itemId) + ', ' + escapeHtml(it.unit) + ')</span>';
+  }
+
+  function localStockQty(kitchen, itemId) {
+    var rows = state.stock.length ? state.stock : cachedStock();
+    var pending = queueRows();
+    var q = KITCHEN.currentQty(rows, kitchen, itemId);
+    pending.forEach(function (m) {
+      if (String(m.kitchen).toLowerCase() !== String(kitchen).toLowerCase()) return;
+      if (String(m.itemId).toLowerCase() !== String(itemId).toLowerCase()) return;
+      var d = KITCHEN.canonDirection(m.direction);
+      var n = KITCHEN.parseQty(m.qty);
+      if (!isFinite(n)) return;
+      q += d === KITCHEN.DIR_OUT ? -n : n;
+    });
+    return q;
+  }
+
+  function updateStockHint() {
+    var el = $('record-stock-hint');
+    if (!el) return;
+    var it = state.record.item;
+    if (!it || !state.kitchen) { el.textContent = ''; return; }
+    var q = localStockQty(state.kitchen, it.itemId);
+    el.textContent = 'On hand here: ' + KITCHEN.formatQty(q) + ' ' + (it.unit || '');
+  }
+
+  function clearRecordErrors() {
+    ['record-qty', 'record-reason', 'record-note', 'record-search'].forEach(function (id) {
+      var el = $(id); if (el) el.classList.remove('err');
+    });
+    ['e-record-item', 'e-record-qty', 'e-record-reason', 'e-record-note', 'e-record'].forEach(function (id) { setText(id, ''); });
+  }
+
+  function reviewRecord() {
+    clearRecordErrors();
+    setText('ok-record', '');
+    if (!userCanRecord()) { setText('e-record', 'Your role cannot record stock in or out.'); return; }
+    var it = state.record.item;
+    if (!it) { setText('e-record-item', 'Pick an item'); return; }
+    if (!state.kitchen) { setText('e-record', 'Pick a kitchen'); return; }
+    var qtyEl = $('record-qty');
+    var qty = KITCHEN.parseQty(qtyEl && qtyEl.value);
+    if (!isFinite(qty) || qty <= 0) {
+      if (qtyEl) qtyEl.classList.add('err');
+      setText('e-record-qty', 'Enter a quantity greater than 0');
+      return;
+    }
+    var reason = ($('record-reason') || {}).value;
+    var note = (($('record-note') || {}).value || '').trim();
+    var draft = {
+      movementId: KITCHEN.newMovementId(),
+      kitchen: state.kitchen,
+      itemId: it.itemId,
+      name: it.name,
+      type: it.type,
+      unit: it.unit,
+      direction: state.record.direction,
+      qty: qty,
+      reason: reason,
+      note: note,
+      staffId: state.user.id,
+      staffName: state.user.name,
+      device: state.device || '',
+      deviceAt: new Date().toISOString(),
+      workDate: KITCHEN.malaysiaDate(new Date())
+    };
+    var checked = KITCHEN.validateMovement(draft, {
+      kitchens: state.config.kitchens,
+      items: state.config.items,
+      permissions: state.config.permissions,
+      staff: state.user
+    });
+    if (!checked.ok) {
+      var map = { itemId: 'e-record-item', qty: 'e-record-qty', reason: 'e-record-reason', note: 'e-record-note' };
+      var fid = map[checked.field] || 'e-record';
+      setText(fid, checked.error);
+      if (checked.field === 'qty' && qtyEl) qtyEl.classList.add('err');
+      if (checked.field === 'note' && $('record-note')) $('record-note').classList.add('err');
+      if (checked.field === 'reason' && $('record-reason')) $('record-reason').classList.add('err');
+      return;
+    }
+    state.record.draft = checked.movement;
+    state.record.confirm = true;
+    var after = localStockQty(state.kitchen, it.itemId);
+    after += checked.movement.direction === KITCHEN.DIR_OUT ? -checked.movement.qty : checked.movement.qty;
+    state.record.afterQty = after;
+    renderRecordConfirm();
+  }
+
+  function renderRecordConfirm() {
+    var box = $('record-confirm');
+    var actions = $('record-actions');
+    if (!box) return;
+    if (!state.record.confirm || !state.record.draft) {
+      box.hidden = true;
+      box.innerHTML = '';
+      if (actions) actions.innerHTML = '<button type="button" class="btn-primary" data-act="record-review" id="btn-record-review">Review</button>';
+      return;
+    }
+    var m = state.record.draft;
+    var warn = '';
+    if (m.direction === KITCHEN.DIR_OUT && state.record.afterQty < 0) {
+      warn = '<p class="etext">This would take stock below zero (after: ' + escapeHtml(KITCHEN.formatQty(state.record.afterQty)) + ' ' + escapeHtml(m.unit) + '). You can still save it.</p>';
+    }
+    box.hidden = false;
+    box.innerHTML =
+      '<p><b>' + escapeHtml(m.direction) + ' ' + escapeHtml(KITCHEN.formatQty(m.qty)) + ' ' + escapeHtml(m.unit) + '</b> of <b>' + escapeHtml(m.name) + '</b> at <b>' + escapeHtml(m.kitchen) + '</b></p>' +
+      '<p>Reason: ' + escapeHtml(m.reason) + (m.note ? ' — ' + escapeHtml(m.note) : '') + '</p>' +
+      warn +
+      '<div class="actions row-actions">' +
+      '<button type="button" class="btn-primary" data-act="record-save" id="btn-record-save">Save</button>' +
+      '<button type="button" class="btn-secondary" data-act="record-cancel-confirm">Cancel</button>' +
+      '</div>';
+    if (actions) actions.innerHTML = '';
+  }
+
+  function saveRecord() {
+    var m = state.record.draft;
+    if (!m) return;
+    enqueueMovement(m);
+    state.record.confirm = false;
+    state.record.draft = null;
+    state.record.item = null;
+    var qty = $('record-qty'); if (qty) qty.value = '';
+    var note = $('record-note'); if (note) note.value = '';
+    var search = $('record-search'); if (search) search.value = '';
+    renderRecord();
+    setText('ok-record', 'Saved. ' + KITCHEN.formatQty(m.qty) + ' ' + m.unit + ' ' + m.name + ' ' + (m.direction === 'Out' ? 'out of' : 'in at') + ' ' + m.kitchen + '.');
+    if (state.online) syncPending();
+  }
+
+  function stockTable(rows, emptyText) {
+    if (!rows || !rows.length) return '<p class="empty">' + escapeHtml(emptyText || 'No items to show.') + '</p>';
+    var html = '<table class="data"><thead><tr>' +
+      '<th>Kitchen</th><th>Item</th><th>Type</th><th class="num">Qty</th><th>Unit</th><th class="num">Low</th>' +
+      '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var cls = r.isNegative ? 'neg' : (r.isLow ? 'low' : '');
+      html += '<tr class="' + cls + '">' +
+        '<td>' + escapeHtml(r.kitchen) + '</td>' +
+        '<td><b>' + escapeHtml(r.name) + '</b><div class="hint">' + escapeHtml(r.itemId) + '</div></td>' +
+        '<td>' + escapeHtml(r.type) + '</td>' +
+        '<td class="num">' + escapeHtml(r.qtyText != null ? r.qtyText : KITCHEN.formatQty(r.qty)) + '</td>' +
+        '<td>' + escapeHtml(r.unit) + '</td>' +
+        '<td class="num">' + escapeHtml(r.lowStock === '' || r.lowStock == null ? '—' : KITCHEN.formatQty(r.lowStock)) + '</td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function applyStockFilter(rows) {
+    var f = state.stockFilter || {};
+    var q = String(f.q || '').trim().toLowerCase();
+    return (rows || []).filter(function (r) {
+      if (f.kitchen && String(r.kitchen) !== f.kitchen) return false;
+      if (f.type && String(r.type) !== f.type) return false;
+      if (q && (r.name || '').toLowerCase().indexOf(q) < 0 && (r.itemId || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderFilterRow(id, kind) {
+    var el = $(id);
+    if (!el) return;
+    var vis = userKitchens();
+    var kOpts = '<option value="">All kitchens</option>' + vis.map(function (k) {
+      var f = kind === 'history' ? state.historyFilter : state.stockFilter;
+      return '<option value="' + escapeAttr(k.name) + '"' + (f.kitchen === k.name ? ' selected' : '') + '>' + escapeHtml(k.name) + '</option>';
+    }).join('');
+    var extra = '';
+    if (kind === 'stock' || kind === 'low') {
+      var types = ['<option value="">All types</option>'].concat(KITCHEN.ITEM_TYPES.map(function (t) {
+        return '<option value="' + escapeAttr(t) + '"' + (state.stockFilter.type === t ? ' selected' : '') + '>' + escapeHtml(t) + '</option>';
+      }));
+      extra = '<div class="field"><label>Type</label><select data-act="stock-type">' + types.join('') + '</select></div>' +
+        '<div class="field"><label>Search</label><input data-act="stock-q" type="search" value="' + escapeAttr(state.stockFilter.q || '') + '" placeholder="Name or code"></div>';
+    } else {
+      extra = '<div class="field"><label>Direction</label><select data-act="history-dir">' +
+        '<option value="">In and out</option>' +
+        '<option value="In"' + (state.historyFilter.direction === 'In' ? ' selected' : '') + '>In</option>' +
+        '<option value="Out"' + (state.historyFilter.direction === 'Out' ? ' selected' : '') + '>Out</option>' +
+        '</select></div>' +
+        '<div class="field"><label>Search</label><input data-act="history-q" type="search" value="' + escapeAttr(state.historyFilter.q || '') + '" placeholder="Item, person or reason"></div>';
+    }
+    var kAct = kind === 'history' ? 'history-kitchen' : 'stock-kitchen';
+    el.innerHTML = '<div class="field"><label>Kitchen</label><select data-act="' + kAct + '">' + kOpts + '</select></div>' + extra;
+  }
+
+  function loadStock() {
+    renderFilterRow('stock-filters', 'stock');
+    var el = $('stock-table');
+    setText('e-stock', '');
+    setText('ok-stock', '');
+    function paint(rows) {
+      state.stock = rows || [];
+      cacheStock(state.stock);
+      if (el) el.innerHTML = stockTable(applyStockFilter(state.stock), 'No stock rows to show.');
+    }
+    if (!state.online) {
+      paint(cachedStock());
+      if (!cachedStock().length) setText('e-stock', 'Current stock needs internet the first time.');
+      return;
+    }
+    if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    var payload = authPayload();
+    api('getStock', payload).then(function (res) {
+      if (!res || !res.ok) { setText('e-stock', (res && res.error) || 'Could not load'); if (el) el.innerHTML = ''; return; }
+      if (typeof res.canRecord === 'boolean' && state.user) state.user.canRecord = res.canRecord;
+      paint(res.stock || []);
+    }).catch(function (err) {
+      setText('e-stock', shortErr(err));
+      paint(cachedStock());
+    });
+  }
+
+  function loadLowStock() {
+    renderFilterRow('lowstock-filters', 'low');
+    var el = $('lowstock-table');
+    setText('e-lowstock', '');
+    function paint(rows) {
+      var low = KITCHEN.filterLowStock(rows || []);
+      state.lowStock = low;
+      if (el) el.innerHTML = stockTable(applyStockFilter(low), 'Nothing is at or below its low-stock level.');
+    }
+    if (!state.online) {
+      paint(cachedStock());
+      return;
+    }
+    if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    api('getLowStock', authPayload()).then(function (res) {
+      if (!res || !res.ok) { setText('e-lowstock', (res && res.error) || 'Could not load'); if (el) el.innerHTML = ''; return; }
+      state.lowStock = res.stock || [];
+      if (el) el.innerHTML = stockTable(applyStockFilter(state.lowStock), 'Nothing is at or below its low-stock level.');
+    }).catch(function (err) { setText('e-lowstock', shortErr(err)); });
+  }
+
+  function historyTable(rows) {
+    if (!rows || !rows.length) return '<p class="empty">No movements to show.</p>';
+    var html = '<table class="data"><thead><tr>' +
+      '<th>When</th><th>Kitchen</th><th>Item</th><th>In/Out</th><th class="num">Qty</th><th>Reason</th><th>By</th>' +
+      '</tr></thead><tbody>';
+    rows.forEach(function (m) {
+      var when = m.date || '';
+      if (m.timestamp) {
+        try { when = KITCHEN.malaysiaDateTime(m.timestamp); } catch (e) {}
+      }
+      var dirCls = KITCHEN.canonDirection(m.direction) === 'Out' ? 'dir-out' : 'dir-in';
+      html += '<tr>' +
+        '<td>' + escapeHtml(when) + '</td>' +
+        '<td>' + escapeHtml(m.kitchen) + '</td>' +
+        '<td><b>' + escapeHtml(m.name) + '</b><div class="hint">' + escapeHtml(m.itemId) + '</div></td>' +
+        '<td class="' + dirCls + '">' + escapeHtml(m.direction) + '</td>' +
+        '<td class="num">' + escapeHtml(m.qtyText != null ? m.qtyText : KITCHEN.formatQty(m.qty)) + ' ' + escapeHtml(m.unit) + '</td>' +
+        '<td>' + escapeHtml(m.reason) + (m.note ? '<div class="hint">' + escapeHtml(m.note) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(m.staffName) + '<div class="hint">' + escapeHtml(m.staffId) + '</div></td>' +
+        '</tr>';
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+
+  function applyHistoryFilter(rows) {
+    var f = state.historyFilter || {};
+    var q = String(f.q || '').trim().toLowerCase();
+    return (rows || []).filter(function (m) {
+      if (f.kitchen && String(m.kitchen) !== f.kitchen) return false;
+      if (f.direction && KITCHEN.canonDirection(m.direction) !== f.direction) return false;
+      if (q) {
+        var blob = ((m.name || '') + ' ' + (m.itemId || '') + ' ' + (m.staffName || '') + ' ' + (m.reason || '') + ' ' + (m.note || '')).toLowerCase();
+        if (blob.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+  }
+
+  function loadHistory() {
+    renderFilterRow('history-filters', 'history');
+    var el = $('history-table');
+    setText('e-history', '');
+    var local = queueRows().slice().reverse();
+    if (!state.online) {
+      if (el) el.innerHTML = historyTable(applyHistoryFilter(local));
+      if (!local.length) setText('e-history', 'Movement history needs internet.');
+      return;
+    }
+    if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    var payload = authPayload();
+    payload.kitchen = state.historyFilter.kitchen || '';
+    payload.direction = state.historyFilter.direction || '';
+    api('getMovements', payload).then(function (res) {
+      if (!res || !res.ok) { setText('e-history', (res && res.error) || 'Could not load'); if (el) el.innerHTML = ''; return; }
+      var rows = (local || []).concat(res.movements || []);
+      state.movements = rows;
+      if (el) el.innerHTML = historyTable(applyHistoryFilter(rows));
+    }).catch(function (err) { setText('e-history', shortErr(err)); });
+  }
+
+  function loadRoles() {
+    setText('e-roles', '');
+    setText('ok-roles', '');
+    var el = $('roles-list');
+    var actions = $('roles-actions');
+    var conf = $('roles-confirm');
+    if (conf) { conf.hidden = true; conf.innerHTML = ''; }
+    state.rolesConfirm = false;
+    if (!state.online) {
+      setText('e-roles', 'The Roles page needs internet');
+      if (el) el.innerHTML = '';
+      if (actions) actions.innerHTML = '';
+      return;
+    }
+    if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    api('listRoles', authPayload()).then(function (res) {
+      if (!res || !res.ok) { setText('e-roles', (res && res.error) || 'Could not load'); return; }
+      state.roles = res.roles || [];
+      state.rolesDraft = (res.roles || []).map(function (p) {
+        return { role: p.role, label: p.label, canRecord: !!p.canRecord, locked: !!p.locked };
+      });
+      state.rolesCanEdit = !!res.canEdit;
+      renderRoles();
+    }).catch(function (err) { setText('e-roles', shortErr(err)); });
+  }
+
+  function renderRoles() {
+    var el = $('roles-list');
+    var actions = $('roles-actions');
+    if (!el) return;
+    el.innerHTML = state.rolesDraft.map(function (p, i) {
+      var dis = p.locked || !state.rolesCanEdit ? ' disabled' : '';
+      var lock = p.locked ? '<span class="locked">Always on</span>' : '';
+      return '<div class="role-row"><label>' +
+        '<input type="checkbox" data-act="role-tick" data-i="' + i + '"' + (p.canRecord ? ' checked' : '') + dis + '>' +
+        escapeHtml(p.label) + '</label>' + lock + '</div>';
+    }).join('');
+    if (actions) {
+      actions.innerHTML = state.rolesCanEdit
+        ? '<button type="button" class="btn-primary" data-act="roles-review" id="btn-roles-review">Review changes</button>'
+        : '';
+    }
+  }
+
+  function reviewRoles() {
+    setText('e-roles', '');
+    setText('ok-roles', '');
+    if (!state.rolesCanEdit) { setText('e-roles', 'Only a manager can change who records stock.'); return; }
+    var box = $('roles-confirm');
+    var lines = state.rolesDraft.map(function (p) {
+      return p.label + ': ' + (p.canRecord ? 'can record' : 'view only');
+    }).join('\n');
+    box.hidden = false;
+    box.innerHTML = '<p>Save these ticks?</p><pre style="white-space:pre-wrap;margin:0 0 10px">' + escapeHtml(lines) + '</pre>' +
+      '<div class="actions row-actions">' +
+      '<button type="button" class="btn-primary" data-act="roles-save" id="btn-roles-save">Save</button>' +
+      '<button type="button" class="btn-secondary" data-act="roles-cancel">Cancel</button>' +
+      '</div>';
+    state.rolesConfirm = true;
+  }
+
+  function saveRoles() {
+    setText('e-roles', '');
+    var payload = authPayload();
+    payload.roles = state.rolesDraft;
+    api('saveRoles', payload).then(function (res) {
+      if (!res || !res.ok) { setText('e-roles', (res && res.error) || 'Could not save'); return; }
+      state.roles = res.roles || [];
+      state.rolesDraft = (res.roles || []).map(function (p) {
+        return { role: p.role, label: p.label, canRecord: !!p.canRecord, locked: !!p.locked };
+      });
+      state.config.permissions = state.rolesDraft;
+      try {
+        var cfg = state.config;
+        localStorage.setItem(LS_CONFIG, JSON.stringify(cfg));
+      } catch (e) {}
+      var conf = $('roles-confirm');
+      if (conf) { conf.hidden = true; conf.innerHTML = ''; }
+      state.rolesConfirm = false;
+      renderRoles();
+      setText('ok-roles', 'Roles saved.');
+    }).catch(function (err) { setText('e-roles', shortErr(err)); });
+  }
+
+  /* ---------- events ---------- */
+  function onClick(ev) {
+    var t = ev.target;
+    if (!t) return;
+    var actEl = t.closest ? t.closest('[data-act]') : null;
+    if (!actEl) {
+      var n = t;
+      while (n && n !== document && !n.getAttribute('data-act')) n = n.parentElement;
+      actEl = n && n.getAttribute ? n : null;
+    }
+    if (!actEl) return;
+    var act = actEl.getAttribute('data-act');
+    if (act === 'takeover') { claimWindow(); return; }
+    if (act === 'pin') {
+      if (state.pin.length >= 5) return;
+      state.pin += actEl.getAttribute('data-k');
+      renderPinDots();
+      setText('e-login', '');
+      if (state.pin.length === 5) submitPin();
+      return;
+    }
+    if (act === 'pin-clear') { state.pin = ''; renderPinDots(); setText('e-login', ''); return; }
+    if (act === 'pin-del') { state.pin = state.pin.slice(0, -1); renderPinDots(); return; }
+    if (act === 'whatsnew-open') { openWhatsNew(true); return; }
+    if (act === 'whatsnew-ok') { closeWhatsNew(); return; }
+    if (act === 'refresh-config') {
+      if (!state.online) { setText('e-login', 'Refresh needs internet'); return; }
+      var urlInp = $('setup-url');
+      if (urlInp && urlInp.value) {
+        state.apiUrl = urlInp.value.trim().replace(/\/+$/, '');
+        try { localStorage.setItem(LS_URL, state.apiUrl); } catch (e) {}
+      }
+      setText('e-login', '');
+      setText('ok-login', 'Refreshing…');
+      refreshConfig(true).then(function (ok) {
+        setText('ok-login', ok ? 'Staff list updated.' : '');
+        if (!ok) setText('e-login', 'Could not refresh');
+      });
+      return;
+    }
+    if (act === 'change-staff') {
+      if (!state.online) { setText('e-login', KITCHEN.loginErrorText('offline-change-staff')); return; }
+      state.loginPurpose = 'change-staff';
+      state.pin = '';
+      renderLogin();
+      return;
+    }
+    if (act === 'unlock-cancel') {
+      state.loginPurpose = 'session';
+      state.pin = '';
+      setText('e-login', '');
+      renderLogin();
+      return;
+    }
+    if (act === 'logout') { doLogout(); return; }
+    if (act === 'back-home') { showScreen(roleHome()); return; }
+    if (act === 'pick-kitchen') {
+      saveSelectedKitchen(actEl.getAttribute('data-kitchen'));
+      renderTopbars();
+      if (state.screen === 'home') renderHome();
+      if (state.screen === 'record') renderRecord();
+      if (state.screen === 'stock') { state.stockFilter.kitchen = ''; loadStock(); }
+      return;
+    }
+    if (act === 'open-in') { startRecord(KITCHEN.DIR_IN); return; }
+    if (act === 'open-out') { startRecord(KITCHEN.DIR_OUT); return; }
+    if (act === 'open-stock') { showScreen('stock'); return; }
+    if (act === 'open-history') { showScreen('history'); return; }
+    if (act === 'open-lowstock') { showScreen('lowstock'); return; }
+    if (act === 'open-roles') { showScreen('roles'); return; }
+    if (act === 'pick-item') {
+      var id = actEl.getAttribute('data-item');
+      state.record.item = KITCHEN.findItem(state.config.items, id);
+      state.record.confirm = false;
+      renderItemPicks();
+      renderChosen();
+      updateStockHint();
+      setText('e-record-item', '');
+      return;
+    }
+    if (act === 'record-review') { reviewRecord(); return; }
+    if (act === 'record-cancel-confirm') {
+      state.record.confirm = false;
+      state.record.draft = null;
+      renderRecordConfirm();
+      return;
+    }
+    if (act === 'record-save') { saveRecord(); return; }
+    if (act === 'role-tick') {
+      var i = Number(actEl.getAttribute('data-i'));
+      if (state.rolesDraft[i] && !state.rolesDraft[i].locked) state.rolesDraft[i].canRecord = !!actEl.checked;
+      return;
+    }
+    if (act === 'roles-review') { reviewRoles(); return; }
+    if (act === 'roles-cancel') {
+      var conf = $('roles-confirm');
+      if (conf) { conf.hidden = true; conf.innerHTML = ''; }
+      state.rolesConfirm = false;
+      return;
+    }
+    if (act === 'roles-save') { saveRoles(); return; }
+  }
+
+  function onChange(ev) {
+    var t = ev.target;
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    if (act === 'stock-kitchen') { state.stockFilter.kitchen = t.value; if (state.screen === 'stock') loadStock(); if (state.screen === 'lowstock') loadLowStock(); return; }
+    if (act === 'stock-type') { state.stockFilter.type = t.value; if (state.screen === 'stock') { var el = $('stock-table'); if (el) el.innerHTML = stockTable(applyStockFilter(state.stock)); } if (state.screen === 'lowstock') { var e2 = $('lowstock-table'); if (e2) e2.innerHTML = stockTable(applyStockFilter(state.lowStock)); } return; }
+    if (act === 'stock-q') { state.stockFilter.q = t.value; if (state.screen === 'stock') { var e3 = $('stock-table'); if (e3) e3.innerHTML = stockTable(applyStockFilter(state.stock)); } if (state.screen === 'lowstock') { var e4 = $('lowstock-table'); if (e4) e4.innerHTML = stockTable(applyStockFilter(state.lowStock)); } return; }
+    if (act === 'history-kitchen') { state.historyFilter.kitchen = t.value; loadHistory(); return; }
+    if (act === 'history-dir') { state.historyFilter.direction = t.value; loadHistory(); return; }
+    if (act === 'history-q') {
+      state.historyFilter.q = t.value;
+      var eh = $('history-table');
+      if (eh) eh.innerHTML = historyTable(applyHistoryFilter(state.movements));
+      return;
+    }
+  }
+
+  function onInput(ev) {
+    var t = ev.target;
+    if (!t) return;
+    if (t.id === 'record-search') renderItemPicks();
+    var act = t.getAttribute('data-act');
+    if (act === 'stock-q' || act === 'history-q') onChange(ev);
+  }
+
+  function onOnline() {
+    state.online = true;
+    updateOnlineBanner();
+    renderTopbars();
+    syncPending();
+  }
+  function onOffline() {
+    state.online = false;
+    updateOnlineBanner();
+    renderTopbars();
+  }
+
+  function setupServiceWorker() {
+    if (mode !== 'standalone' || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register('./sw.js').then(function (reg) {
+      if (reg.waiting) {
+        try { localStorage.setItem(LS_APP_UPDATED, '1'); } catch (e) {}
+      }
+      reg.addEventListener('updatefound', function () {
+        var w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', function () {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) {
+            try { localStorage.setItem(LS_APP_UPDATED, '1'); } catch (e) {}
+          }
+        });
+      });
+    }).catch(function () {});
+  }
+
+  function bootNotes() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_SEEN_NOTES); } catch (e) {}
+    var boot = KITCHEN.seenNotesAtBoot({ current: KITCHEN.APP_VERSION, raw: raw, hasSetup: !!state.boundId });
+    state.notesSeen = boot.seen;
+    if (boot.store != null) {
+      try { localStorage.setItem(LS_SEEN_NOTES, String(boot.store)); } catch (e) {}
+    }
+    var unseen = KITCHEN.unseenReleaseNotes(state.notesSeen, KITCHEN.APP_VERSION);
+    if (unseen.length && state.boundId) {
+      state.whatsnew = unseen;
+    }
+  }
+
+  function boot(opts) {
+    opts = opts || {};
+    mode = opts.mode || 'standalone';
+    loadPersisted();
+    setupGuard();
+    bootNotes();
+    document.addEventListener('click', onClick);
+    document.addEventListener('change', onChange);
+    document.addEventListener('input', onInput);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    setupServiceWorker();
+    if (mode === 'standalone' && !state.apiUrl && !KITCHEN.isApiUrlUnset(DEFAULT_API_URL)) {
+      state.apiUrl = DEFAULT_API_URL;
+    }
+    state.loginPurpose = state.boundId ? 'session' : 'bind';
+    showScreen('login');
+    if (state.online && isApiReady()) refreshConfig(true);
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = setInterval(tickClocks, 15000);
+  }
+
+  return { boot: boot };
+})();
+
+
+KITCHEN_APP.boot({ mode: "standalone" });
+</script>
+</body>
+</html>
