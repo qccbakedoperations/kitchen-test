@@ -273,12 +273,46 @@ label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 4px; }
 
 .form-card { max-width: 560px; }
 /* Centre the Stock in / Stock out page on a computer. On a phone the column already fills the screen. */
-#screen-record .page-wrap {
+#screen-record .page-wrap,
+#screen-delivery .page-wrap {
   max-width: 560px;
   margin-left: auto;
   margin-right: auto;
   width: 100%;
 }
+.delivery-lines { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.delivery-line {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.delivery-line-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.delivery-line-head h3 { margin: 0; font-size: 15px; }
+.delivery-line .item-pick-list { max-height: 160px; }
+.delivery-line-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.delivery-line-total { margin-top: 8px; font-size: 14px; font-weight: 700; }
+.money-in { text-align: right; font-variant-numeric: tabular-nums; }
+.photo-preview { margin-top: 8px; }
+.photo-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 8px;
+  background: #fff;
+}
+.photo-preview[hidden],
+#btn-delivery-photo-clear[hidden] { display: none !important; }
 .item-pick-list {
   display: flex;
   flex-direction: column;
@@ -547,6 +581,43 @@ body.is-test { padding-top: 32px; box-sizing: border-box; }
     </div>
   </section>
 
+
+  <section id="screen-delivery" class="screen">
+    <div class="topbar" id="topbar-delivery"></div>
+    <div class="page-wrap" id="delivery-page">
+      <div class="page-head">
+        <h1>Supplier delivery</h1>
+        <button type="button" class="btn-secondary" data-act="back-home">Back</button>
+      </div>
+      <p class="hint">Record goods received from a supplier. Each item is added to this kitchen&rsquo;s stock as Purchased.</p>
+      <div class="kitchen-switch" id="delivery-kitchen-wrap"></div>
+      <form class="card form-card" id="form-delivery" autocomplete="off">
+        <label for="delivery-supplier">Supplier</label>
+        <input id="delivery-supplier" type="text" maxlength="80" list="delivery-suppliers" placeholder="Supplier name" autocomplete="off">
+        <datalist id="delivery-suppliers"></datalist>
+        <div class="etext" id="e-delivery-supplier"></div>
+        <label for="delivery-date">Date received</label>
+        <input id="delivery-date" type="date">
+        <div class="etext" id="e-delivery-date"></div>
+        <label for="delivery-photo">Photo (optional)</label>
+        <input id="delivery-photo" type="file" accept="image/*">
+        <p class="hint" id="delivery-photo-hint">Optional proof. The picture is shrunk on this phone so it stays small in Google Drive. If you are offline, the delivery is saved on the phone first; the photo is sent when there is internet.</p>
+        <div id="delivery-photo-preview" class="photo-preview" hidden></div>
+        <button type="button" class="linkish" data-act="delivery-photo-clear" id="btn-delivery-photo-clear" hidden>Remove photo</button>
+        <div class="etext" id="e-delivery-photo"></div>
+        <div id="delivery-lines" class="delivery-lines"></div>
+        <div class="actions">
+          <button type="button" class="btn-secondary" data-act="delivery-add-line" id="btn-delivery-add-line">Add item</button>
+        </div>
+        <div class="etext" id="e-delivery"></div>
+        <p class="oktext" id="ok-delivery"></p>
+        <div class="actions">
+          <button type="button" class="btn-primary" data-act="delivery-save" id="btn-delivery-save">Save delivery</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
   <section id="screen-stock" class="screen">
     <div class="topbar" id="topbar-stock"></div>
     <div class="page-wrap desktop-page">
@@ -716,7 +787,11 @@ var KITCHEN = (function () {
   var DIR_IN = 'In';
   var DIR_OUT = 'Out';
   var REASONS_IN = ['Received', 'Purchased', 'Produced', 'Returned', 'Adjustment', 'Other'];
+  // Manual Stock in no longer offers Purchased; supplier deliveries use that reason.
+  var REASONS_IN_MANUAL = ['Produced', 'Received', 'Returned', 'Adjustment', 'Other'];
   var REASONS_OUT = ['Issued', 'Sent', 'Used', 'Damaged', 'Expired', 'Waste', 'Adjustment', 'Other'];
+  var MAX_SUPPLIER_LEN = 80;
+  var MAX_DELIVERY_PHOTO_BYTES = 1024 * 1024;
 
   var KITCHEN_INANAM = 'Inanam Capital';
   var KITCHEN_SEMENYIH = 'Semenyih';
@@ -973,11 +1048,11 @@ var KITCHEN = (function () {
   }
 
   function reasonsFor(direction) {
-    return canonDirection(direction) === DIR_OUT ? REASONS_OUT.slice() : REASONS_IN.slice();
+    return canonDirection(direction) === DIR_OUT ? REASONS_OUT.slice() : REASONS_IN_MANUAL.slice();
   }
 
   function canonReason(direction, reason) {
-    var list = reasonsFor(direction);
+    var list = canonDirection(direction) === DIR_OUT ? REASONS_OUT : REASONS_IN;
     var s = String(reason == null ? '' : reason).trim().toLowerCase();
     for (var i = 0; i < list.length; i++) {
       if (list[i].toLowerCase() === s) return list[i];
@@ -1289,6 +1364,191 @@ var KITCHEN = (function () {
     return 'm-' + t + '-' + r;
   }
 
+  function newDeliveryId() {
+    var t = Date.now().toString(16);
+    var r = Math.floor(Math.random() * 0x100000000).toString(16);
+    return 'd-' + t + '-' + r;
+  }
+
+  function newDeliveryLineId() {
+    var t = Date.now().toString(16);
+    var r = Math.floor(Math.random() * 0x100000000).toString(16);
+    return 'dl-' + t + '-' + r;
+  }
+
+  function cleanSupplierName(v) {
+    return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, MAX_SUPPLIER_LEN);
+  }
+
+  function digitsToSen(v) {
+    var digits = String(v == null ? '' : v).replace(/\D/g, '').replace(/^0+/, '');
+    if (!digits) return 0;
+    if (digits.length > 8) digits = digits.slice(0, 8);
+    return parseInt(digits, 10);
+  }
+
+  function senToMoneyText(sen) {
+    var n = Math.round(Number(sen) || 0);
+    if (n <= 0) return '';
+    return (n / 100).toFixed(2);
+  }
+
+  function moneyTextToSen(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return 0;
+    var n = Number(s.replace(/,/g, ''));
+    if (!isFinite(n) || n < 0) return NaN;
+    return Math.round(n * 100);
+  }
+
+  function parsePriceToSen(v) {
+    if (v == null || v === '') return 0;
+    if (typeof v === 'number') {
+      if (!isFinite(v) || v < 0) return NaN;
+      return Math.round(v * 100);
+    }
+    return moneyTextToSen(v);
+  }
+
+  function lineTotalRinggit(qty, priceSen) {
+    var q = parseQty(qty);
+    var p = Number(priceSen);
+    if (!isFinite(q) || !isFinite(p) || q < 0 || p < 0) return NaN;
+    return Math.round(q * p) / 100;
+  }
+
+  function formatRinggit(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return '';
+    return n.toFixed(2);
+  }
+
+  function deliveryPhotoFolderName(isTest) {
+    return isTest ? '[TEST] Kitchen delivery photos' : 'Kitchen delivery photos';
+  }
+
+  function validateDeliveryPhoto(photo) {
+    if (!photo) return { ok: true, photo: null };
+    var b64 = String(photo.base64 || photo.data || '').replace(/^data:image\/[^;]+;base64,/, '').replace(/\s+/g, '');
+    if (!b64) return { ok: true, photo: null };
+    var mime = String(photo.mimeType || photo.mime || 'image/jpeg').trim().toLowerCase();
+    if (mime !== 'image/jpeg' && mime !== 'image/jpg' && mime !== 'image/png') {
+      return { ok: false, field: 'photo', error: 'Use a JPG or PNG photo' };
+    }
+    if (mime === 'image/jpg') mime = 'image/jpeg';
+    // Rough decoded size: 3/4 of base64 length
+    var approx = Math.floor(b64.length * 3 / 4);
+    if (approx > MAX_DELIVERY_PHOTO_BYTES) {
+      return { ok: false, field: 'photo', error: 'Photo is too large. Use a smaller picture.' };
+    }
+    return {
+      ok: true,
+      photo: {
+        base64: b64,
+        mimeType: mime,
+        name: String(photo.name || 'delivery.jpg').trim() || 'delivery.jpg'
+      }
+    };
+  }
+
+  function validateDelivery(raw, ctx) {
+    raw = raw || {};
+    ctx = ctx || {};
+    var errors = {};
+    var supplier = cleanSupplierName(raw.supplier || raw.supplierName);
+    if (!supplier) errors.supplier = 'Enter the supplier name';
+
+    var dateReceived = String(raw.dateReceived || raw.date || '').trim();
+    if (!isYmd(dateReceived)) errors.dateReceived = 'Enter the date received';
+
+    var kitchen = String(raw.kitchen || '').trim();
+    if (!kitchen) errors.kitchen = 'Pick a kitchen';
+    else if (!findKitchen(ctx.kitchens, kitchen)) errors.kitchen = 'Unknown kitchen';
+    else if (ctx.staff && !canViewKitchen(ctx.staff, kitchen, ctx.kitchens)) {
+      errors.kitchen = 'You can only record stock at your kitchen';
+    }
+
+    if (ctx.staff && ctx.checkRecord !== false && !canRecordStock(ctx.staff, ctx.permissions)) {
+      return { ok: false, field: 'forbidden', error: 'Your role cannot record stock in or out', errors: { forbidden: 'Your role cannot record stock in or out' } };
+    }
+
+    var photoCheck = validateDeliveryPhoto(raw.photo);
+    if (!photoCheck.ok) errors.photo = photoCheck.error;
+
+    var linesIn = raw.lines || raw.items || [];
+    if (!linesIn.length) errors.lines = 'Add at least one item';
+
+    var lines = [];
+    var lineErrors = [];
+    var deliveryId = String(raw.deliveryId || raw.id || '').trim() || newDeliveryId();
+    for (var i = 0; i < linesIn.length; i++) {
+      var row = linesIn[i] || {};
+      var rowErr = {};
+      var itemId = normalizeItemId(row.itemId || (row.item && row.item.itemId));
+      var item = findItem(ctx.items, itemId);
+      if (!itemId || !item) rowErr.itemId = 'Pick an item';
+      else if (!item.active) rowErr.itemId = 'This item is no longer active';
+      var qty = parseQty(row.qty);
+      if (!isFinite(qty) || qty <= 0) rowErr.qty = 'Enter a quantity greater than 0';
+      var priceSen;
+      if (row.priceSen != null && row.priceSen !== '') priceSen = Number(row.priceSen);
+      else priceSen = parsePriceToSen(row.pricePerUnit != null ? row.pricePerUnit : row.price);
+      if (!isFinite(priceSen) || priceSen < 0) rowErr.price = 'Enter a price';
+      if (Object.keys(rowErr).length) {
+        lineErrors[i] = rowErr;
+        continue;
+      }
+      var movementId = String(row.movementId || '').trim() || newMovementId();
+      var lineId = String(row.lineId || '').trim() || newDeliveryLineId();
+      var total = lineTotalRinggit(qty, priceSen);
+      lines.push({
+        lineId: lineId,
+        movementId: movementId,
+        itemId: item.itemId,
+        name: item.name,
+        type: item.type,
+        unit: item.unit,
+        qty: qty,
+        priceSen: priceSen,
+        pricePerUnit: Math.round(priceSen) / 100,
+        lineTotal: total
+      });
+    }
+    if (linesIn.length && !lines.length && !errors.lines) errors.lines = 'Add at least one item';
+
+    var first = '';
+    var order = ['kitchen', 'supplier', 'dateReceived', 'lines', 'photo'];
+    for (var j = 0; j < order.length; j++) {
+      if (errors[order[j]]) { first = order[j]; break; }
+    }
+    if (!first && lineErrors.length) {
+      for (var k = 0; k < lineErrors.length; k++) {
+        if (lineErrors[k]) {
+          first = 'lines';
+          if (!errors.lines) {
+            errors.lines = lineErrors[k].itemId || lineErrors[k].qty || lineErrors[k].price || 'Check the items';
+          }
+          break;
+        }
+      }
+    }
+    if (first) {
+      return { ok: false, field: first, error: errors[first], errors: errors, lineErrors: lineErrors };
+    }
+
+    return {
+      ok: true,
+      delivery: {
+        deliveryId: deliveryId,
+        kitchen: kitchen,
+        supplier: supplier,
+        dateReceived: dateReceived,
+        photo: photoCheck.photo,
+        lines: lines
+      }
+    };
+  }
+
   function cleanDeviceName(v) {
     return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, MAX_DEVICE_LEN);
   }
@@ -1591,7 +1851,10 @@ var KITCHEN = (function () {
     DIR_IN: DIR_IN,
     DIR_OUT: DIR_OUT,
     REASONS_IN: REASONS_IN,
+    REASONS_IN_MANUAL: REASONS_IN_MANUAL,
     REASONS_OUT: REASONS_OUT,
+    MAX_SUPPLIER_LEN: MAX_SUPPLIER_LEN,
+    MAX_DELIVERY_PHOTO_BYTES: MAX_DELIVERY_PHOTO_BYTES,
     KITCHEN_INANAM: KITCHEN_INANAM,
     KITCHEN_SEMENYIH: KITCHEN_SEMENYIH,
     DEFAULT_KITCHENS: DEFAULT_KITCHENS,
@@ -1653,6 +1916,18 @@ var KITCHEN = (function () {
     isYmd: isYmd,
     formatNotesDate: formatNotesDate,
     newMovementId: newMovementId,
+    newDeliveryId: newDeliveryId,
+    newDeliveryLineId: newDeliveryLineId,
+    cleanSupplierName: cleanSupplierName,
+    digitsToSen: digitsToSen,
+    senToMoneyText: senToMoneyText,
+    moneyTextToSen: moneyTextToSen,
+    parsePriceToSen: parsePriceToSen,
+    lineTotalRinggit: lineTotalRinggit,
+    formatRinggit: formatRinggit,
+    deliveryPhotoFolderName: deliveryPhotoFolderName,
+    validateDeliveryPhoto: validateDeliveryPhoto,
+    validateDelivery: validateDelivery,
     cleanDeviceName: cleanDeviceName,
     normalizeMovement: normalizeMovement,
     validateMovement: validateMovement,
@@ -1692,6 +1967,7 @@ var KITCHEN_APP = (function () {
   var LS_CONFIG = 'kitchen_test_config';
   var LS_FAILS = 'kitchen_test_login_fails';
   var LS_QUEUE = 'kitchen_test_queue';
+  var LS_DELIVERIES = 'kitchen_test_delivery_queue';
   var LS_STOCK = 'kitchen_test_stock';
   var LS_KITCHEN = 'kitchen_test_selected';
   var LS_SEEN_NOTES = 'kitchen_test_seen_notes_version';
@@ -1725,6 +2001,7 @@ var KITCHEN_APP = (function () {
     loginPurpose: 'session',
     kitchen: '',
     record: { direction: 'In', item: null, confirm: false },
+    delivery: { lines: [], nextKey: 1, photo: null, photoDropped: false, saving: false },
     stock: [],
     movements: [],
     lowStock: [],
@@ -1759,7 +2036,7 @@ var KITCHEN_APP = (function () {
 
   function updateOnlineBanner() {
     if (!state.online) setBanner('warn', 'No internet. You can still record; it will be sent later.');
-    else if (state.pendingCount) setBanner('info', state.pendingCount + ' movement' + (state.pendingCount === 1 ? '' : 's') + ' waiting to send');
+    else if (state.pendingCount) setBanner('info', state.pendingCount + ' to send');
     else setBanner('', '');
   }
 
@@ -1815,7 +2092,7 @@ var KITCHEN_APP = (function () {
       state.deviceId = 'dev-' + Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
       try { localStorage.setItem(LS_DEVICE_ID, state.deviceId); } catch (e2) {}
     }
-    state.pendingCount = queueRows().length;
+    recountPending();
   }
 
   function saveBound(id, name, active) {
@@ -1843,7 +2120,8 @@ var KITCHEN_APP = (function () {
       permissions: cfg.permissions || [],
       pinSalt: cfg.pinSalt || '',
       fetchedAt: new Date().toISOString(),
-      tz: cfg.tz || KITCHEN.TZ_NAME
+      tz: cfg.tz || KITCHEN.TZ_NAME,
+      suppliers: cfg.suppliers || []
     };
     try { localStorage.setItem(LS_CONFIG, JSON.stringify(state.config)); } catch (e) {}
   }
@@ -1858,11 +2136,21 @@ var KITCHEN_APP = (function () {
   function queueRows() {
     try { return JSON.parse(localStorage.getItem(LS_QUEUE) || '[]'); } catch (e) { return []; }
   }
-  function writeQueue(rows) {
-    localStorage.setItem(LS_QUEUE, JSON.stringify(rows || []));
-    state.pendingCount = (rows || []).length;
+  function deliveryQueueRows() {
+    try { return JSON.parse(localStorage.getItem(LS_DELIVERIES) || '[]'); } catch (e) { return []; }
+  }
+  function recountPending() {
+    state.pendingCount = queueRows().length + deliveryQueueRows().length;
     updatePendingPills();
     updateOnlineBanner();
+  }
+  function writeQueue(rows) {
+    localStorage.setItem(LS_QUEUE, JSON.stringify(rows || []));
+    recountPending();
+  }
+  function writeDeliveryQueue(rows) {
+    localStorage.setItem(LS_DELIVERIES, JSON.stringify(rows || []));
+    recountPending();
   }
   function enqueueMovement(m) {
     var rows = queueRows();
@@ -1871,6 +2159,56 @@ var KITCHEN_APP = (function () {
     }
     rows.push(m);
     writeQueue(rows);
+  }
+  function enqueueDelivery(d) {
+    var rows = deliveryQueueRows();
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].deliveryId === d.deliveryId) return true;
+    }
+    var copy = d;
+    try {
+      writeDeliveryQueue(rows.concat([copy]));
+      return true;
+    } catch (e) {
+      if (copy.photo) {
+        copy = {};
+        Object.keys(d).forEach(function (k) { if (k !== 'photo') copy[k] = d[k]; });
+        copy.photoDropped = true;
+        try {
+          writeDeliveryQueue(rows.concat([copy]));
+          return 'nophoto';
+        } catch (e2) {
+          return false;
+        }
+      }
+      return false;
+    }
+  }
+  function queuedDeliveryMovements() {
+    var out = [];
+    deliveryQueueRows().forEach(function (d) {
+      (d.lines || []).forEach(function (line) {
+        out.push({
+          movementId: line.movementId,
+          kitchen: d.kitchen,
+          itemId: line.itemId,
+          name: line.name,
+          type: line.type,
+          unit: line.unit,
+          direction: KITCHEN.DIR_IN,
+          qty: line.qty,
+          reason: 'Purchased',
+          note: '',
+          supplier: d.supplier,
+          deliveryId: d.deliveryId,
+          staffId: d.staffId,
+          staffName: d.staffName,
+          timestamp: d.deviceAt,
+          date: d.dateReceived
+        });
+      });
+    });
+    return out;
   }
 
   /* ---------- API ---------- */
@@ -1921,6 +2259,7 @@ var KITCHEN_APP = (function () {
       else if (action === 'saveRoles') runner.saveRoles(payload);
       else if (action === 'listItems') runner.listItems(payload);
       else if (action === 'saveItem') runner.saveItem(payload);
+      else if (action === 'syncDeliveries' || action === 'saveDelivery') runner.syncDeliveries(payload);
       else reject(new Error('Unknown action'));
     });
   }
@@ -2156,6 +2495,11 @@ var KITCHEN_APP = (function () {
   /* ---------- sync ---------- */
   function syncPending() {
     if (state.syncing || !state.online || !state.user) return Promise.resolve();
+    return syncPendingMovements().then(function () { return syncPendingDeliveries(); });
+  }
+
+  function syncPendingMovements() {
+    if (!state.online || !state.user) return Promise.resolve();
     var rows = queueRows();
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
@@ -2176,7 +2520,48 @@ var KITCHEN_APP = (function () {
         left.push(m);
       });
       writeQueue(left);
-      if (res.saved && res.saved.length && state.screen === 'stock') loadStock();
+      if (res.saved && res.saved.length && (state.screen === 'stock' || state.screen === 'lowstock')) {
+        if (state.screen === 'stock') loadStock();
+        else loadLowStock();
+      }
+      updatePendingPills();
+    }).catch(function () {
+      state.syncing = false;
+      updatePendingPills();
+    });
+  }
+
+  function syncPendingDeliveries() {
+    if (!state.online || !state.user) return Promise.resolve();
+    var rows = deliveryQueueRows();
+    if (!rows.length) return Promise.resolve();
+    state.syncing = true;
+    updatePendingPills();
+    var payload = authPayload();
+    payload.deliveries = rows;
+    return api('syncDeliveries', payload).then(function (res) {
+      state.syncing = false;
+      if (!res) { updatePendingPills(); return; }
+      var done = {};
+      (res.saved || []).concat(res.skipped || []).forEach(function (id) { done[id] = true; });
+      var errMap = {};
+      (res.errors || []).forEach(function (e) { if (e && e.deliveryId) errMap[e.deliveryId] = e.error; });
+      var left = [];
+      rows.forEach(function (d) {
+        if (done[d.deliveryId]) return;
+        if (errMap[d.deliveryId]) d._error = errMap[d.deliveryId];
+        left.push(d);
+      });
+      writeDeliveryQueue(left);
+      if (res.suppliers) {
+        state.config.suppliers = res.suppliers;
+        try { localStorage.setItem(LS_CONFIG, JSON.stringify(state.config)); } catch (e) {}
+      }
+      if (res.saved && res.saved.length && (state.screen === 'stock' || state.screen === 'history' || state.screen === 'lowstock')) {
+        if (state.screen === 'stock') loadStock();
+        else if (state.screen === 'history') loadHistory();
+        else loadLowStock();
+      }
       updatePendingPills();
     }).catch(function () {
       state.syncing = false;
@@ -2220,6 +2605,7 @@ var KITCHEN_APP = (function () {
       state.itemsSaving = false;
       loadItems();
     }
+    if (name === 'delivery') renderDelivery();
   }
 
   function renderTopbar(id, extra) {
@@ -2250,7 +2636,7 @@ var KITCHEN_APP = (function () {
   }
 
   function renderTopbars() {
-    ['topbar-login', 'topbar-home', 'topbar-manager', 'topbar-record', 'topbar-stock', 'topbar-history', 'topbar-lowstock', 'topbar-roles', 'topbar-items'].forEach(function (id) {
+    ['topbar-login', 'topbar-home', 'topbar-manager', 'topbar-record', 'topbar-delivery', 'topbar-stock', 'topbar-history', 'topbar-lowstock', 'topbar-roles', 'topbar-items'].forEach(function (id) {
       if ($(id)) renderTopbar(id);
     });
     tickClocks();
@@ -2338,7 +2724,8 @@ var KITCHEN_APP = (function () {
     var can = userCanRecord();
     var html = '';
     if (can) {
-      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Received, purchased, produced or returned</span></button>';
+      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Produced, received, returned or adjusted</span></button>';
+      html += '<button type="button" class="tile in" data-act="open-delivery"><b>Supplier delivery</b><span>Goods received from a supplier, with quantity and price</span></button>';
       html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Issued, sent, used, damaged or waste</span></button>';
     }
     html += '<button type="button" class="tile" data-act="open-stock"><b>Current stock</b><span>What is on hand at this kitchen</span></button>';
@@ -2362,7 +2749,8 @@ var KITCHEN_APP = (function () {
       html += '<button type="button" class="tile" data-act="open-items"><b>Items</b><span>Products and ingredients on the shared list</span></button>';
     }
     if (can) {
-      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Record received, purchased or produced items</span></button>';
+      html += '<button type="button" class="tile in" data-act="open-in"><b>Stock in</b><span>Record produced, received or returned items</span></button>';
+      html += '<button type="button" class="tile in" data-act="open-delivery"><b>Supplier delivery</b><span>Goods received from a supplier, with quantity and price</span></button>';
       html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Record issued, sent, used or waste</span></button>';
     }
     tiles.innerHTML = html;
@@ -2444,7 +2832,7 @@ var KITCHEN_APP = (function () {
 
   function localStockQty(kitchen, itemId) {
     var rows = state.stock.length ? state.stock : cachedStock();
-    var pending = queueRows();
+    var pending = queueRows().concat(queuedDeliveryMovements());
     var q = KITCHEN.currentQty(rows, kitchen, itemId);
     pending.forEach(function (m) {
       if (String(m.kitchen).toLowerCase() !== String(kitchen).toLowerCase()) return;
@@ -2694,7 +3082,10 @@ var KITCHEN_APP = (function () {
         '<td><b>' + escapeHtml(m.name) + '</b><div class="hint">' + escapeHtml(m.itemId) + '</div></td>' +
         '<td class="' + dirCls + '">' + escapeHtml(m.direction) + '</td>' +
         '<td class="num">' + escapeHtml(m.qtyText != null ? m.qtyText : KITCHEN.formatQty(m.qty)) + ' ' + escapeHtml(m.unit) + '</td>' +
-        '<td>' + escapeHtml(m.reason) + (m.note ? '<div class="hint">' + escapeHtml(m.note) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(m.reason) +
+        (m.supplier ? '<div class="hint">Supplier: ' + escapeHtml(m.supplier) + '</div>' : '') +
+        (m.note && (!m.supplier || String(m.note).toLowerCase().indexOf(String(m.supplier).toLowerCase()) < 0) ? '<div class="hint">' + escapeHtml(m.note) + '</div>' : '') +
+        '</td>' +
         '<td>' + escapeHtml(m.staffName) + '<div class="hint">' + escapeHtml(m.staffId) + '</div></td>' +
         '</tr>';
     });
@@ -2709,7 +3100,7 @@ var KITCHEN_APP = (function () {
       if (f.kitchen && String(m.kitchen) !== f.kitchen) return false;
       if (f.direction && KITCHEN.canonDirection(m.direction) !== f.direction) return false;
       if (q) {
-        var blob = ((m.name || '') + ' ' + (m.itemId || '') + ' ' + (m.staffName || '') + ' ' + (m.reason || '') + ' ' + (m.note || '')).toLowerCase();
+        var blob = ((m.name || '') + ' ' + (m.itemId || '') + ' ' + (m.staffName || '') + ' ' + (m.reason || '') + ' ' + (m.note || '') + ' ' + (m.supplier || '')).toLowerCase();
         if (blob.indexOf(q) < 0) return false;
       }
       return true;
@@ -2720,7 +3111,7 @@ var KITCHEN_APP = (function () {
     renderFilterRow('history-filters', 'history');
     var el = $('history-table');
     setText('e-history', '');
-    var local = queueRows().slice().reverse();
+    var local = queueRows().concat(queuedDeliveryMovements()).slice().reverse();
     if (!state.online) {
       if (el) el.innerHTML = historyTable(applyHistoryFilter(local));
       if (!local.length) setText('e-history', 'Movement history needs internet.');
@@ -3109,6 +3500,325 @@ var KITCHEN_APP = (function () {
     });
   }
 
+  function knownSuppliers() {
+    var names = [];
+    var seen = {};
+    function add(n) {
+      n = KITCHEN.cleanSupplierName(n);
+      var key = n.toLowerCase();
+      if (!n || seen[key]) return;
+      seen[key] = true;
+      names.push(n);
+    }
+    (state.config.suppliers || []).forEach(add);
+    deliveryQueueRows().forEach(function (d) { add(d.supplier); });
+    names.sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    return names;
+  }
+
+  function emptyDeliveryLine() {
+    var key = state.delivery.nextKey++;
+    return { key: key, item: null, search: '', qty: '', priceText: '' };
+  }
+
+  function startDelivery() {
+    if (!userCanRecord()) {
+      var id = state.screen === 'manager' ? 'e-manager' : 'e-home';
+      setText(id, 'Your role cannot record stock in or out.');
+      return;
+    }
+    if (!(state.config.items || []).length) {
+      var id2 = state.screen === 'manager' ? 'e-manager' : 'e-home';
+      setText(id2, KITCHEN.loginErrorText('offline-items'));
+      return;
+    }
+    state.delivery = { lines: [], nextKey: 1, photo: null, photoDropped: false, saving: false };
+    state.delivery.lines = [emptyDeliveryLine()];
+    var sup = $('delivery-supplier'); if (sup) sup.value = '';
+    var date = $('delivery-date'); if (date) date.value = KITCHEN.malaysiaDate(new Date());
+    var photo = $('delivery-photo'); if (photo) photo.value = '';
+    showScreen('delivery');
+  }
+
+  function clearDeliveryErrors() {
+    ['delivery-supplier', 'delivery-date', 'delivery-photo'].forEach(function (id) {
+      var el = $(id); if (el) el.classList.remove('err');
+    });
+    ['e-delivery-supplier', 'e-delivery-date', 'e-delivery-photo', 'e-delivery'].forEach(function (id) { setText(id, ''); });
+  }
+
+  function fillSupplierList() {
+    var list = $('delivery-suppliers');
+    if (!list) return;
+    list.innerHTML = knownSuppliers().map(function (n) {
+      return '<option value="' + escapeAttr(n) + '"></option>';
+    }).join('');
+  }
+
+  function renderDeliveryPhoto() {
+    var box = $('delivery-photo-preview');
+    var clearBtn = $('btn-delivery-photo-clear');
+    var photo = state.delivery.photo;
+    if (!box) return;
+    if (!photo) {
+      box.hidden = true;
+      box.innerHTML = '';
+      if (clearBtn) clearBtn.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '<img alt="Delivery photo preview" src="' + escapeAttr(photo.preview || ('data:' + photo.mimeType + ';base64,' + photo.base64)) + '">';
+    if (clearBtn) clearBtn.hidden = false;
+  }
+
+  function renderDeliveryLines() {
+    var wrap = $('delivery-lines');
+    if (!wrap) return;
+    var html = '';
+    state.delivery.lines.forEach(function (line, i) {
+      html += '<div class="delivery-line" data-row="' + line.key + '">';
+      html += '<div class="delivery-line-head"><h3>Item ' + (i + 1) + '</h3>';
+      if (state.delivery.lines.length > 1) {
+        html += '<button type="button" class="linkish" data-act="delivery-remove-line" data-row="' + line.key + '">Remove</button>';
+      }
+      html += '</div>';
+      if (line.item) {
+        html += '<div class="chosen-item">' + escapeHtml(line.item.name) +
+          ' <span class="idmuted">(' + escapeHtml(line.item.itemId) + ', ' + escapeHtml(line.item.unit) + ')</span> ' +
+          '<button type="button" class="linkish" data-act="delivery-change-item" data-row="' + line.key + '">Change</button></div>';
+      } else {
+        html += '<label for="delivery-search-' + line.key + '">Item</label>';
+        html += '<input id="delivery-search-' + line.key + '" type="search" placeholder="Search by name or item code" data-act="delivery-search" data-row="' + line.key + '" value="' + escapeAttr(line.search || '') + '" autocomplete="off">';
+        html += '<div class="item-pick-list" id="delivery-picks-' + line.key + '">';
+        var q = String(line.search || '').trim();
+        var items = (state.config.items || []).filter(function (it) { return itemMatches(it, q); });
+        if (!items.length) html += '<p class="hint">No items match.</p>';
+        else {
+          items.slice(0, 40).forEach(function (it) {
+            html += '<button type="button" class="item-pick" data-act="delivery-pick-item" data-row="' + line.key + '" data-item="' + escapeAttr(it.itemId) + '">' +
+              escapeHtml(it.name) + '<small>' + escapeHtml(it.itemId) + ' · ' + escapeHtml(it.type) + ' · ' + escapeHtml(it.unit) + '</small></button>';
+          });
+        }
+        html += '</div>';
+      }
+      html += '<div class="etext" id="e-delivery-item-' + line.key + '"></div>';
+      html += '<div class="delivery-line-grid">';
+      html += '<div><label for="delivery-qty-' + line.key + '">Quantity' + (line.item ? ' (' + escapeHtml(line.item.unit) + ')' : '') + '</label>';
+      html += '<input id="delivery-qty-' + line.key + '" type="text" inputmode="decimal" placeholder="0" data-act="delivery-qty" data-row="' + line.key + '" value="' + escapeAttr(line.qty || '') + '">';
+      html += '<div class="etext" id="e-delivery-qty-' + line.key + '"></div></div>';
+      html += '<div><label for="delivery-price-' + line.key + '">Price per unit (RM)</label>';
+      html += '<input id="delivery-price-' + line.key + '" class="money-in" type="text" inputmode="numeric" placeholder="0.00" data-act="delivery-price" data-row="' + line.key + '" value="' + escapeAttr(line.priceText || '') + '">';
+      html += '<p class="hint">Type from the right, like 850 for RM 8.50.</p>';
+      html += '<div class="etext" id="e-delivery-price-' + line.key + '"></div></div>';
+      html += '</div>';
+      var sen = KITCHEN.digitsToSen(line.priceText);
+      var total = KITCHEN.lineTotalRinggit(KITCHEN.parseQty(line.qty), sen);
+      html += '<p class="delivery-line-total">Line total: RM ' + (isFinite(total) && line.qty ? escapeHtml(KITCHEN.formatRinggit(total)) : '0.00') + '</p>';
+      html += '</div>';
+    });
+    wrap.innerHTML = html;
+  }
+
+  function deliveryLineByKey(key) {
+    key = String(key);
+    var lines = state.delivery.lines || [];
+    for (var i = 0; i < lines.length; i++) {
+      if (String(lines[i].key) === key) return lines[i];
+    }
+    return null;
+  }
+
+  function renderDelivery() {
+    var wrap = $('delivery-kitchen-wrap');
+    if (wrap) wrap.innerHTML = kitchenSwitcherHtml();
+    fillSupplierList();
+    var date = $('delivery-date');
+    if (date && !date.value) date.value = KITCHEN.malaysiaDate(new Date());
+    renderDeliveryLines();
+    renderDeliveryPhoto();
+    var saveBtn = $('btn-delivery-save');
+    if (saveBtn) saveBtn.disabled = !!state.delivery.saving;
+  }
+
+  function applyMoneyFromRight(el) {
+    if (!el || !el.classList || !el.classList.contains('money-in')) return;
+    var digits = String(el.value || '').replace(/\D/g, '').replace(/^0+/, '');
+    if (digits.length > 8) digits = digits.slice(0, 8);
+    el.value = digits ? KITCHEN.senToMoneyText(parseInt(digits, 10)) : '';
+    try { var n = el.value.length; el.setSelectionRange(n, n); } catch (err) {}
+  }
+
+  function compressDeliveryPhoto(file, done) {
+    if (!file) return done(null, null);
+    var url;
+    try { url = (window.URL || window.webkitURL).createObjectURL(file); }
+    catch (e) { return done(new Error('Could not read the photo')); }
+    var img = new Image();
+    img.onload = function () {
+      var max = 1280;
+      var w = img.width || max;
+      var h = img.height || max;
+      if (w > max || h > max) {
+        if (w >= h) { h = Math.round(h * max / w); w = max; }
+        else { w = Math.round(w * max / h); h = max; }
+      }
+      var canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) {
+        try { (window.URL || window.webkitURL).revokeObjectURL(url); } catch (e0) {}
+        return done(new Error('Could not shrink the photo'));
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      if (dataUrl.length > 1100000) {
+        canvas.width = Math.max(1, Math.round(w * 0.8));
+        canvas.height = Math.max(1, Math.round(h * 0.8));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+      }
+      try { (window.URL || window.webkitURL).revokeObjectURL(url); } catch (e1) {}
+      var base64 = dataUrl.split(',')[1] || '';
+      if (!base64) return done(new Error('Could not shrink the photo'));
+      var baseName = String(file.name || 'delivery').replace(/\.[^.]+$/, '');
+      done(null, {
+        name: baseName + '.jpg',
+        mimeType: 'image/jpeg',
+        base64: base64,
+        preview: dataUrl
+      });
+    };
+    img.onerror = function () {
+      try { (window.URL || window.webkitURL).revokeObjectURL(url); } catch (e2) {}
+      done(new Error('Use a JPG or PNG photo'));
+    };
+    img.src = url;
+  }
+
+  function onDeliveryPhotoChosen(ev) {
+    var input = ev && ev.target;
+    var file = input && input.files && input.files[0];
+    setText('e-delivery-photo', '');
+    if (!file) return;
+    setText('e-delivery-photo', 'Shrinking photo…');
+    compressDeliveryPhoto(file, function (err, photo) {
+      if (err) {
+        state.delivery.photo = null;
+        setText('e-delivery-photo', err.message || 'Could not use this photo');
+        renderDeliveryPhoto();
+        return;
+      }
+      state.delivery.photo = photo;
+      setText('e-delivery-photo', '');
+      renderDeliveryPhoto();
+    });
+  }
+
+  function clearDeliveryPhoto() {
+    state.delivery.photo = null;
+    var input = $('delivery-photo');
+    if (input) input.value = '';
+    setText('e-delivery-photo', '');
+    renderDeliveryPhoto();
+  }
+
+  function readDeliveryForm() {
+    var lines = (state.delivery.lines || []).map(function (line) {
+      var qtyEl = $('delivery-qty-' + line.key);
+      var priceEl = $('delivery-price-' + line.key);
+      if (qtyEl) line.qty = qtyEl.value;
+      if (priceEl) line.priceText = priceEl.value;
+      return {
+        itemId: line.item ? line.item.itemId : '',
+        qty: line.qty,
+        pricePerUnit: priceEl && priceEl.value ? priceEl.value : line.priceText,
+        movementId: KITCHEN.newMovementId(),
+        lineId: KITCHEN.newDeliveryLineId()
+      };
+    });
+    return {
+      deliveryId: KITCHEN.newDeliveryId(),
+      kitchen: state.kitchen,
+      supplier: (($('delivery-supplier') || {}).value || ''),
+      dateReceived: (($('delivery-date') || {}).value || ''),
+      photo: state.delivery.photo ? { name: state.delivery.photo.name, mimeType: state.delivery.photo.mimeType, base64: state.delivery.photo.base64 } : null,
+      lines: lines,
+      staffId: state.user && state.user.id,
+      staffName: state.user && state.user.name,
+      device: state.device || '',
+      deviceAt: new Date().toISOString()
+    };
+  }
+
+  function showDeliveryLineErrors(lineErrors) {
+    (state.delivery.lines || []).forEach(function (line, i) {
+      var err = (lineErrors && lineErrors[i]) || {};
+      setText('e-delivery-item-' + line.key, err.itemId || '');
+      setText('e-delivery-qty-' + line.key, err.qty || '');
+      setText('e-delivery-price-' + line.key, err.price || '');
+      var qtyEl = $('delivery-qty-' + line.key);
+      var priceEl = $('delivery-price-' + line.key);
+      if (qtyEl) qtyEl.classList.toggle('err', !!err.qty);
+      if (priceEl) priceEl.classList.toggle('err', !!err.price);
+    });
+  }
+
+  function resetDeliveryForm() {
+    state.delivery = { lines: [], nextKey: 1, photo: null, photoDropped: false, saving: false };
+    state.delivery.lines = [emptyDeliveryLine()];
+    var sup = $('delivery-supplier'); if (sup) { sup.value = ''; sup.classList.remove('err'); }
+    var date = $('delivery-date'); if (date) { date.value = KITCHEN.malaysiaDate(new Date()); date.classList.remove('err'); }
+    var photo = $('delivery-photo'); if (photo) photo.value = '';
+    clearDeliveryErrors();
+    renderDelivery();
+  }
+
+  function saveDelivery() {
+    if (state.delivery.saving) return;
+    clearDeliveryErrors();
+    setText('ok-delivery', '');
+    showDeliveryLineErrors([]);
+    if (!userCanRecord()) { setText('e-delivery', 'Your role cannot record stock in or out.'); return; }
+    var raw = readDeliveryForm();
+    var check = KITCHEN.validateDelivery(raw, {
+      kitchens: state.config.kitchens,
+      items: state.config.items,
+      permissions: state.config.permissions,
+      staff: state.user
+    });
+    if (!check.ok) {
+      var errors = check.errors || {};
+      if (errors.supplier) { setText('e-delivery-supplier', errors.supplier); var s = $('delivery-supplier'); if (s) s.classList.add('err'); }
+      if (errors.dateReceived) { setText('e-delivery-date', errors.dateReceived); var d = $('delivery-date'); if (d) d.classList.add('err'); }
+      if (errors.photo) setText('e-delivery-photo', errors.photo);
+      if (errors.kitchen) setText('e-delivery', errors.kitchen);
+      if (errors.forbidden) setText('e-delivery', errors.forbidden);
+      showDeliveryLineErrors(check.lineErrors || []);
+      if (!errors.supplier && !errors.dateReceived && !errors.kitchen && !errors.forbidden) {
+        setText('e-delivery', check.error || 'Check the delivery');
+      }
+      return;
+    }
+    var delivery = check.delivery;
+    delivery.staffId = raw.staffId;
+    delivery.staffName = raw.staffName;
+    delivery.device = raw.device;
+    delivery.deviceAt = raw.deviceAt;
+    if (raw.photo) delivery.photo = raw.photo;
+    var queued = enqueueDelivery(delivery);
+    if (!queued) {
+      setText('e-delivery', 'Could not save on this phone');
+      return;
+    }
+    var ok = 'Saved. Delivery from ' + delivery.supplier + ', ' + delivery.lines.length +
+      (delivery.lines.length === 1 ? ' item' : ' items') + ' at ' + delivery.kitchen + '.';
+    if (queued === 'nophoto') ok += ' The photo could not be kept on this phone, so it was saved without the picture.';
+    resetDeliveryForm();
+    setText('ok-delivery', ok);
+    if (state.online) syncPending();
+  }
+
   /* ---------- events ---------- */
   function onClick(ev) {
     var t = ev.target;
@@ -3170,11 +3880,47 @@ var KITCHEN_APP = (function () {
       renderTopbars();
       if (state.screen === 'home') renderHome();
       if (state.screen === 'record') renderRecord();
+      if (state.screen === 'delivery') renderDelivery();
       if (state.screen === 'stock') { state.stockFilter.kitchen = ''; loadStock(); }
       return;
     }
     if (act === 'open-in') { startRecord(KITCHEN.DIR_IN); return; }
+    if (act === 'open-delivery') { startDelivery(); return; }
     if (act === 'open-out') { startRecord(KITCHEN.DIR_OUT); return; }
+    if (act === 'delivery-add-line') {
+      state.delivery.lines.push(emptyDeliveryLine());
+      renderDeliveryLines();
+      return;
+    }
+    if (act === 'delivery-remove-line') {
+      var rm = actEl.getAttribute('data-row');
+      state.delivery.lines = state.delivery.lines.filter(function (l) { return String(l.key) !== String(rm); });
+      if (!state.delivery.lines.length) state.delivery.lines.push(emptyDeliveryLine());
+      renderDeliveryLines();
+      return;
+    }
+    if (act === 'delivery-pick-item') {
+      var row = deliveryLineByKey(actEl.getAttribute('data-row'));
+      if (row) {
+        row.item = KITCHEN.findItem(state.config.items, actEl.getAttribute('data-item'));
+        row.search = '';
+        renderDeliveryLines();
+      }
+      return;
+    }
+    if (act === 'delivery-change-item') {
+      var change = deliveryLineByKey(actEl.getAttribute('data-row'));
+      if (change) {
+        change.item = null;
+        change.search = '';
+        renderDeliveryLines();
+        var searchEl = $('delivery-search-' + change.key);
+        if (searchEl && searchEl.focus) searchEl.focus();
+      }
+      return;
+    }
+    if (act === 'delivery-photo-clear') { clearDeliveryPhoto(); return; }
+    if (act === 'delivery-save') { saveDelivery(); return; }
     if (act === 'open-stock') { showScreen('stock'); return; }
     if (act === 'open-history') { showScreen('history'); return; }
     if (act === 'open-lowstock') { showScreen('lowstock'); return; }
@@ -3264,6 +4010,28 @@ var KITCHEN_APP = (function () {
     var t = ev.target;
     if (!t) return;
     if (t.id === 'record-search') renderItemPicks();
+    if (t.classList && t.classList.contains('money-in')) {
+      applyMoneyFromRight(t);
+      var priceRow = t.getAttribute('data-row');
+      var priceLine = deliveryLineByKey(priceRow);
+      if (priceLine) priceLine.priceText = t.value;
+    }
+    if (t.getAttribute && t.getAttribute('data-act') === 'delivery-search') {
+      var sLine = deliveryLineByKey(t.getAttribute('data-row'));
+      if (sLine) { sLine.search = t.value; renderDeliveryLines(); var keep = $('delivery-search-' + sLine.key); if (keep) { keep.focus(); try { var pos = keep.value.length; keep.setSelectionRange(pos, pos); } catch (errS) {} } }
+    }
+    if (t.getAttribute && t.getAttribute('data-act') === 'delivery-qty') {
+      var qLine = deliveryLineByKey(t.getAttribute('data-row'));
+      if (qLine) qLine.qty = t.value;
+      renderDeliveryLines();
+      var qKeep = $('delivery-qty-' + (qLine && qLine.key));
+      if (qKeep) { qKeep.focus(); try { var qp = qKeep.value.length; qKeep.setSelectionRange(qp, qp); } catch (errQ) {} }
+    }
+    if (t.getAttribute && t.getAttribute('data-act') === 'delivery-price') {
+      renderDeliveryLines();
+      var pKeep = $('delivery-price-' + t.getAttribute('data-row'));
+      if (pKeep) { pKeep.focus(); try { var pp = pKeep.value.length; pKeep.setSelectionRange(pp, pp); } catch (errP) {} }
+    }
     if (t.id === 'item-name' || t.id === 'item-type') syncSuggestedItemId();
     if (t.id === 'item-id' && state.itemsForm && state.itemsForm.mode === 'add') {
       state.itemsForm.idTouched = true;
@@ -3325,6 +4093,15 @@ var KITCHEN_APP = (function () {
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
+    var photoInput = $('delivery-photo');
+    if (photoInput) photoInput.addEventListener('change', onDeliveryPhotoChosen);
+    var deliveryForm = $('form-delivery');
+    if (deliveryForm) {
+      deliveryForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        saveDelivery();
+      });
+    }
     var itemForm = $('form-item');
     if (itemForm) {
       itemForm.addEventListener('submit', function (ev) {
