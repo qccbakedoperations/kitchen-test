@@ -272,6 +272,13 @@ label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 4px; }
 }
 
 .form-card { max-width: 560px; }
+/* Centre the Stock in / Stock out page on a computer. On a phone the column already fills the screen. */
+#screen-record .page-wrap {
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+}
 .item-pick-list {
   display: flex;
   flex-direction: column;
@@ -767,7 +774,11 @@ var KITCHEN = (function () {
   function assignedKitchenNames(staff, kitchens) {
     var field = staffKitchenField(staff);
     var known = knownKitchenNames(kitchens);
-    if (isAllKitchens(field)) return known.slice();
+    // Super Admin may have All or a blank kitchen field; they still see every kitchen.
+    if (isSuperAdmin(staff) && (isAllKitchens(field) || !String(field || '').trim())) return known.slice();
+    // Manager, Admin/Manager and kitchen staff only get named kitchens.
+    // "All" on a manager or staff row does not open both kitchens.
+    if (isAllKitchens(field)) return [];
     var names = parseList(field);
     var out = [];
     names.forEach(function (n) {
@@ -778,14 +789,8 @@ var KITCHEN = (function () {
   }
 
   function canSeeAllKitchens(staff, kitchens) {
-    if (!staff) return false;
-    if (!isManagerLevel(staff)) return false;
-    if (isSuperAdmin(staff) && (isAllKitchens(staffKitchenField(staff)) || !String(staffKitchenField(staff) || '').trim())) return true;
-    if (isAllKitchens(staffKitchenField(staff))) return true;
-    var assigned = assignedKitchenNames(staff, kitchens);
-    var known = knownKitchenNames(kitchens);
-    if (!known.length) return false;
-    return known.every(function (n) { return assigned.indexOf(n) >= 0; });
+    // Super Admin always sees both kitchens, even if their Staff kitchen is not All or is blank.
+    return !!(staff && isSuperAdmin(staff));
   }
 
   function visibleKitchens(staff, kitchens) {
@@ -1210,7 +1215,8 @@ var KITCHEN = (function () {
   }
 
   function hashPin(pin, salt) {
-    return sha256Hex(String(salt || '') + String(pin || ''));
+    // Keep "00000" and numeric 0 as an ID; do not treat them as empty.
+    return sha256Hex(String(salt == null ? '' : salt) + String(pin == null ? '' : pin));
   }
 
   function cleanStaffPins(list) {
@@ -1218,7 +1224,8 @@ var KITCHEN = (function () {
     (list || []).forEach(function (s) {
       var copy = {};
       Object.keys(s).forEach(function (k) { copy[k] = s[k]; });
-      var pin = normalizePin(copy.id || copy.pin);
+      var rawId = (copy.id != null && copy.id !== '') ? copy.id : copy.pin;
+      var pin = normalizePin(rawId);
       var problem = '';
       if (!pin) problem = 'No ID';
       else if (pin.length !== PIN_LENGTH) problem = 'ID must be 5 digits';
@@ -2560,7 +2567,7 @@ var KITCHEN_APP = (function () {
   function reviewRoles() {
     setText('e-roles', '');
     setText('ok-roles', '');
-    if (!state.rolesCanEdit) { setText('e-roles', 'Only a manager can change who records stock.'); return; }
+    if (!state.rolesCanEdit) { setText('e-roles', 'Only a Super Admin can change who records stock.'); return; }
     var box = $('roles-confirm');
     var lines = state.rolesDraft.map(function (p) {
       return p.label + ': ' + (p.canRecord ? 'can record' : 'view only');
