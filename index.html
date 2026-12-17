@@ -1983,8 +1983,18 @@ var KITCHEN = (function () {
     return u.indexOf(realTok) >= 0 || u.indexOf(testTok) >= 0;
   }
 
-  var APP_VERSION = 2;
+  var APP_VERSION = 3;
   var RELEASE_NOTES = [
+    {
+      version: 3,
+      date: '2026-12-17',
+      notes: [
+        'A Manager whose Core workplace is All, like Keith, now sees only their home kitchen. The home kitchen is set on the Manager kitchens tab of the kitchen sheet.',
+        'Outlet supervisors can no longer open Kitchen. Supervisors at a central kitchen still can.',
+        'Shared outlet IDs can open Kitchen to view stock only. They cannot record anything.',
+        'The QCC Apps link on the Apps Script page now goes to the matching TEST or live Apps page.'
+      ]
+    },
     {
       version: 2,
       date: '2026-12-17',
@@ -2066,6 +2076,8 @@ var KITCHEN = (function () {
   var CORE_KITCHEN_ROLES = ['superadmin', 'manager', 'supervisor', 'storekeeper', 'kitchen crew'];
   function coreAllowsKitchen(view) {
     if (!view) return false;
+    if (isCoreShared_(view)) return true;
+    if (isOutletSupervisor(view)) return false;
     if (Array.isArray(view.apps)) {
       return view.apps.map(function (a) { return String(a || '').trim().toLowerCase(); }).indexOf('kitchen') >= 0;
     }
@@ -2090,8 +2102,60 @@ var KITCHEN = (function () {
     'qcc baked centerpoint first floor', 'qcc baked parklane city benoni', 'qcc baked labuan', 'eg mall penampang'
   ].forEach(function (n) { CORE_PLACE_KITCHENS[n] = ['Inanam Capital']; });
   ['qcc baked melawati mall', 'qcc baked ioi city mall', 'qcc baked aeon nilai',
-    'qcc baked icity', 'qcc baked mytown mall'
+    'qcc baked icity', 'qcc baked mytown mall', 'qcc baked sogo'
   ].forEach(function (n) { CORE_PLACE_KITCHENS[n] = ['Semenyih']; });
+
+  function isCoreShared_(view) {
+    var v = view && view.shared;
+    if (v === true || v === 1) return true;
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    return s === 'yes' || s === 'true' || s === 'shared';
+  }
+  function coreId_(view) {
+    var s = String(view && view.id != null ? view.id : '').trim().replace(/\D/g, '');
+    if (s && s.length < 5) s = ('00000' + s).slice(-5);
+    return s;
+  }
+  function corePlaces_(view) {
+    var places = placeList_(view && view.workplaces);
+    if (!places.length) places = placeList_(view && view.sites);
+    return places.map(normPlace_).filter(function (n) { return n; });
+  }
+  function coreIsAll_(view) {
+    return !!(view && view.allSites) || corePlaces_(view).indexOf('all') >= 0;
+  }
+  var CORE_CENTRAL_KITCHENS = ['inanam central kitchen', 'semenyih central kitchen'];
+  /** A Supervisor is a kitchen supervisor only if a central kitchen is one of their Core workplaces. */
+  function supervisorAtCentralKitchen(view) {
+    return corePlaces_(view).some(function (n) { return CORE_CENTRAL_KITCHENS.indexOf(n) >= 0; });
+  }
+  /** Outlet supervisors (Supervisor at an outlet, not a central kitchen) get no Kitchen access. */
+  function isOutletSupervisor(view) {
+    return kitchenRoleFromCore(view && view.role) === ROLE_KITCHEN_SUPERVISOR && !supervisorAtCentralKitchen(view);
+  }
+  /**
+   * Kitchen for a shared outlet ID: by its name first ("West MY" -> Semenyih, "East MY" / Sabah / Labuan -> Inanam Capital),
+   * otherwise by the kitchens that supply its outlets, but only if they all point to the same kitchen.
+   */
+  function sharedKitchenFromCore(view, kitchens) {
+    var known = knownKitchenNames(kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS);
+    var name = normPlace_(view && view.name);
+    var pick = '';
+    if (/\bwest\b|semenanjung|semenyih/.test(name)) pick = KITCHEN_SEMENYIH;
+    else if (/\beast\b|sabah|labuan|inanam/.test(name)) pick = KITCHEN_INANAM;
+    if (!pick) {
+      var found = [];
+      corePlaces_(view).forEach(function (n) {
+        (CORE_PLACE_KITCHENS[n] || []).forEach(function (k) { if (found.indexOf(k) < 0) found.push(k); });
+      });
+      if (found.length === 1) pick = found[0];
+    }
+    return pick && known.indexOf(pick) >= 0 ? pick : '';
+  }
+  /** A Manager whose Core workplace is "All" (their home kitchen comes from the Manager kitchens tab). */
+  function isAllManager(view) {
+    return kitchenRoleFromCore(view && view.role) === ROLE_MANAGER && coreIsAll_(view);
+  }
 
   function placeList_(v) {
     if (v == null) return [];
@@ -2104,30 +2168,46 @@ var KITCHEN = (function () {
    * Super Admin: both. Workplace "All": both. Otherwise the kitchens named in, or supplying, the person's workplaces.
    * Returns a comma list for the staff "kitchens" field ('' = none).
    */
-  function kitchensFromCore(view, kitchens) {
+  /**
+   * Kitchens for a Core login view ({ id, role, workplaces, sites, allSites, shared }).
+   * Super Admin: both. Shared outlet ID: its one kitchen (sharedKitchenFromCore).
+   * Manager with workplace "All": the home kitchen from the Manager kitchens tab (homeKitchens[id]);
+   *   with no entry: no kitchen (safe default: never shows the other region's stock by accident).
+   * Otherwise the kitchens named in, or supplying, the person's workplaces.
+   * Returns a comma list for the staff "kitchens" field ('' = none).
+   */
+  function kitchensFromCore(view, kitchens, homeKitchens) {
     var role = kitchenRoleFromCore(view && view.role);
     var known = knownKitchenNames(kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS);
+    if (isCoreShared_(view)) return sharedKitchenFromCore(view, kitchens);
     if (role === ROLE_SUPER_ADMIN) return known.join(', ');
+    if (isAllManager(view)) {
+      var home = homeKitchens && homeKitchens[coreId_(view)];
+      var k = home ? findKitchen(kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS, home) : null;
+      return k && known.indexOf(k.name) >= 0 ? k.name : '';
+    }
     var places = placeList_(view && view.workplaces);
-    var all = !!(view && view.allSites) || places.some(function (n) { return normPlace_(n) === 'all'; });
-    if (all) return known.join(', ');
     if (!places.length) places = placeList_(view && view.sites);
     var out = [];
     places.forEach(function (n) {
-      (CORE_PLACE_KITCHENS[normPlace_(n)] || []).forEach(function (k) {
-        if (known.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+      (CORE_PLACE_KITCHENS[normPlace_(n)] || []).forEach(function (x) {
+        if (known.indexOf(x) >= 0 && out.indexOf(x) < 0) out.push(x);
       });
     });
-    return known.filter(function (k) { return out.indexOf(k) >= 0; }).join(', ');
+    return known.filter(function (x) { return out.indexOf(x) >= 0; }).join(', ');
   }
 
   /** The kitchen staff record for a Core login view: { id, name, role, kitchens, active }. */
-  function staffFromCore(view, kitchens) {
+  function staffFromCore(view, kitchens, homeKitchens) {
+    var shared = isCoreShared_(view);
     return {
-      id: String(view && view.id || '').trim(),
+      id: coreId_(view),
       name: String(view && view.name || '').trim(),
-      role: kitchenRoleFromCore(view && view.role),
-      kitchens: kitchensFromCore(view, kitchens),
+      // A shared outlet ID is always view-only kitchen staff, whatever its Core role.
+      role: shared ? ROLE_KITCHEN_STAFF : kitchenRoleFromCore(view && view.role),
+      kitchens: kitchensFromCore(view, kitchens, homeKitchens),
+      shared: shared,
+      viewOnly: shared,
       active: true
     };
   }
@@ -2136,6 +2216,10 @@ var KITCHEN = (function () {
     kitchenRoleFromCore: kitchenRoleFromCore,
     coreAllowsKitchen: coreAllowsKitchen,
     kitchensFromCore: kitchensFromCore,
+    isOutletSupervisor: isOutletSupervisor,
+    isAllManager: isAllManager,
+    sharedKitchenFromCore: sharedKitchenFromCore,
+    isCoreShared: isCoreShared_,
     staffFromCore: staffFromCore,
     PIN_LENGTH: PIN_LENGTH,
     TZ_OFFSET_MINUTES: TZ_OFFSET_MINUTES,
@@ -2717,8 +2801,17 @@ var KITCHEN_APP = (function () {
       return !!(rec && rec.id === String(s.id) && rec.token === String(s.token));
     } catch (e) { return false; }
   }
-  function rememberOfflineOk(user) {
-    try { localStorage.setItem(LS_OFFLINE_OK, JSON.stringify({ id: String(user.id), token: String(user.token) })); } catch (e) {}
+  // Also keeps the server's answer (kitchen role, kitchens, view-only), so an offline reopen shows the same.
+  function rememberOfflineOk(user, res) {
+    var view = res ? { id: res.id, name: res.name, role: res.role, kitchens: res.kitchens, canRecord: res.canRecord, viewOnly: !!res.viewOnly, shared: !!res.shared } : null;
+    try { localStorage.setItem(LS_OFFLINE_OK, JSON.stringify({ id: String(user.id), token: String(user.token), view: view })); } catch (e) {}
+  }
+  function offlineView(s) {
+    try {
+      var rec = JSON.parse(localStorage.getItem(LS_OFFLINE_OK) || 'null');
+      if (rec && rec.view && rec.id === String(s.id) && rec.token === String(s.token)) return rec.view;
+    } catch (e) {}
+    return KITCHEN.staffFromCore(s, state.config.kitchens);
   }
   function forgetOfflineOk() { try { localStorage.removeItem(LS_OFFLINE_OK); } catch (e) {} }
 
@@ -2786,13 +2879,13 @@ var KITCHEN_APP = (function () {
         gateMessage('', 'Connect to the internet once to open Kitchen with your QCC Apps login.', true);
         return Promise.resolve(false);
       }
-      enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s);
+      enterSession(offlineView(s), s);
       return Promise.resolve(true);
     }
     gateMessage('Checking your login…', '');
     return api('checkSession', { token: String(s.token), deviceId: String(s.deviceId) }).then(function (res) {
       if (res && res.ok) {
-        rememberOfflineOk({ id: s.id, token: s.token });
+        rememberOfflineOk({ id: s.id, token: s.token }, res);
         enterSession(res, s);
         return true;
       }
@@ -2805,11 +2898,11 @@ var KITCHEN_APP = (function () {
         return false;
       }
       // Core or the Kitchen server could not be reached: use the last confirmed login if there is one.
-      if (sessionIsOfflineOk(s)) { enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s); return true; }
+      if (sessionIsOfflineOk(s)) { enterSession(offlineView(s), s); return true; }
       gateMessage('', (res && res.error) || 'Could not check your login. Try again.', true);
       return false;
     }).catch(function () {
-      if (sessionIsOfflineOk(s)) { enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s); return true; }
+      if (sessionIsOfflineOk(s)) { enterSession(offlineView(s), s); return true; }
       gateMessage('', 'Could not reach the Kitchen sheet. Try again.', true);
       return false;
     });
@@ -2833,6 +2926,8 @@ var KITCHEN_APP = (function () {
       id: found.id,
       role: KITCHEN.canonRole(found.role),
       kitchens: found.kitchens || '',
+      viewOnly: !!found.viewOnly,
+      shared: !!found.shared,
       canRecord: typeof found.canRecord === 'boolean' ? found.canRecord : KITCHEN.canRecordStock(found, state.config.permissions),
       token: String(hubSession.token),
       deviceId: String(hubSession.deviceId),
@@ -2883,6 +2978,7 @@ var KITCHEN_APP = (function () {
 
   function userCanRecord() {
     if (!state.user) return false;
+    if (state.user.viewOnly) return false;
     if (typeof state.user.canRecord === 'boolean' && state.online === false) {
       return state.user.canRecord || KITCHEN.canRecordStock(state.user, state.config.permissions);
     }
@@ -3032,6 +3128,8 @@ var KITCHEN_APP = (function () {
 
   function showScreen(name) {
     state.screen = name;
+    // A shared outlet ID (view stock only) may only use the home page and Current stock.
+    if (state.user && state.user.viewOnly && ['home', 'stock', 'login'].indexOf(name) < 0) name = 'home';
     var screens = document.querySelectorAll('.screen');
     for (var i = 0; i < screens.length; i++) {
       screens[i].classList.toggle('on', screens[i].id === 'screen-' + name);
@@ -3154,6 +3252,8 @@ var KITCHEN_APP = (function () {
     return '<div class="seg">' + btns + '</div>';
   }
 
+  var NO_KITCHEN_MSG = 'No kitchen is set for your login yet. Please ask a Super Admin to set your home kitchen.';
+
   function renderHome() {
     var wrap = $('home-kitchen-wrap');
     if (wrap) wrap.innerHTML = kitchenSwitcherHtml();
@@ -3172,6 +3272,7 @@ var KITCHEN_APP = (function () {
     html += '<button type="button" class="tile" data-act="open-stock"><b>Current stock</b><span>What is on hand at this kitchen</span></button>';
     tiles.innerHTML = html;
     if (!can) setText('e-home', 'Your role can view stock but cannot record in or out.');
+    if (state.user && !userKitchens().length) setText('e-home', NO_KITCHEN_MSG);
     if (!(state.config.items || []).length) {
       setText('e-home', KITCHEN.loginErrorText('offline-items'));
     }
@@ -3196,6 +3297,7 @@ var KITCHEN_APP = (function () {
       html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Record issued, sent, used or waste</span></button>';
     }
     tiles.innerHTML = html;
+    if (state.user && !userKitchens().length) setText('e-manager', NO_KITCHEN_MSG);
   }
 
   function startRecord(direction) {
