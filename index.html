@@ -451,6 +451,26 @@ table.data tr.inactive td { color: var(--muted); }
   .page-wrap { padding: 22px 24px; }
 }
 
+/* Back to the QCC Apps page (same look as Core and Vouchers) */
+.topbar .apps-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin-left: -6px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.topbar .apps-back:active { background: rgba(255, 255, 255, .3); }
+
 body.is-test {
   --accent: #ea580c;
   --accent-press: #c2410c;
@@ -492,38 +512,22 @@ body.is-test { padding-top: 32px; box-sizing: border-box; }
     <div class="topbar" id="topbar-login"></div>
     <div class="center-wrap login-wrap">
       <div class="card" style="max-width:420px">
-        <h1 id="login-title">Login</h1>
-        <p class="hint" id="login-prompt" style="text-align:center;margin-top:0">Enter your 5-digit employee ID</p>
+        <h1 id="login-title">QCC Kitchen</h1>
+        <p class="hint" id="login-prompt" style="text-align:center;margin-top:0">Kitchen uses your login from the QCC Apps page.</p>
         <div id="setup-url-wrap" style="display:none">
           <label for="setup-url">Google Sheet link (Apps Script web app URL)</label>
           <input id="setup-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
           <p class="hint">Only change this if the sheet link has moved.</p>
           <div class="etext" id="e-setup-url"></div>
         </div>
-        <div class="pin-dots" id="pin-dots" aria-label="Employee ID">
-          <span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <p class="oktext" id="ok-login" style="text-align:center;min-height:0"></p>
-        <div class="etext" id="e-login" style="text-align:center;min-height:18px;font-weight:700"></div>
-        <div class="keypad" id="pin-pad">
-          <button type="button" data-act="pin" data-k="1">1</button>
-          <button type="button" data-act="pin" data-k="2">2</button>
-          <button type="button" data-act="pin" data-k="3">3</button>
-          <button type="button" data-act="pin" data-k="4">4</button>
-          <button type="button" data-act="pin" data-k="5">5</button>
-          <button type="button" data-act="pin" data-k="6">6</button>
-          <button type="button" data-act="pin" data-k="7">7</button>
-          <button type="button" data-act="pin" data-k="8">8</button>
-          <button type="button" data-act="pin" data-k="9">9</button>
-          <button type="button" data-act="pin-clear">C</button>
-          <button type="button" data-act="pin" data-k="0">0</button>
-          <button type="button" data-act="pin-del">←</button>
+        <p class="oktext" id="ok-login" aria-live="polite" style="text-align:center;min-height:18px"></p>
+        <div class="etext" id="e-login" role="alert" style="text-align:center;min-height:18px;font-weight:700"></div>
+        <div class="actions" style="justify-content:center">
+          <button type="button" class="btn-primary" data-act="gate-retry" id="btn-gate-retry" hidden>Try again</button>
         </div>
         <div class="login-foot">
+          <a class="linkish subtle" id="link-gate-hub" href="#" target="_top" hidden>Go to QCC Apps</a>
           <button type="button" class="linkish subtle" data-act="whatsnew-open" id="btn-whatsnew">What&rsquo;s new</button>
-          <button type="button" class="linkish subtle" data-act="refresh-config">Refresh staff list</button>
-          <button type="button" class="linkish subtle" data-act="change-staff" id="btn-change-staff">Change staff</button>
-          <button type="button" class="linkish subtle" data-act="unlock-cancel" id="btn-unlock-cancel" style="display:none">Cancel</button>
         </div>
       </div>
       <div class="card whatsnew" id="whatsnew" hidden aria-live="polite">
@@ -1979,8 +1983,18 @@ var KITCHEN = (function () {
     return u.indexOf(realTok) >= 0 || u.indexOf(testTok) >= 0;
   }
 
-  var APP_VERSION = 1;
+  var APP_VERSION = 2;
   var RELEASE_NOTES = [
+    {
+      version: 2,
+      date: '2026-12-17',
+      notes: [
+        'Kitchen now uses your login from the QCC Apps page. There is no more "Set up this phone" step and no ID keypad here.',
+        'If you are not logged in, Kitchen sends you to the QCC Apps page and brings you back after you log in.',
+        'With no internet, you can keep working while your QCC Apps login is still valid. Entries are saved on the phone and sent later, as before.',
+        'Log out logs you out of every QCC app on this phone and returns to the QCC Apps page.'
+      ]
+    },
     {
       version: 1,
       date: '2026-12-01',
@@ -2035,7 +2049,94 @@ var KITCHEN = (function () {
     }).slice(0, n);
   }
 
+  /* ---------------- shared QCC login (Core) -> kitchen role and kitchens ---------------- */
+  // Core roles -> kitchen roles. Core has one "Manager" role for Admin and Manager together,
+  // so a Core Manager becomes kitchen Manager (same manager-level rights as Admin/Manager).
+  function kitchenRoleFromCore(role) {
+    var s = String(role == null ? '' : role).trim().toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ');
+    if (s === 'superadmin' || s === 'super admin') return ROLE_SUPER_ADMIN;
+    if (s === 'manager' || s === 'admin' || s === 'admin/manager' || s === 'admin manager') return ROLE_MANAGER;
+    if (s === 'supervisor' || s === 'kitchen supervisor' || s === 'assistant supervisor') return ROLE_KITCHEN_SUPERVISOR;
+    if (s === 'storekeeper' || s === 'store keeper') return ROLE_STOREKEEPER;
+    if (s === 'kitchen crew' || s === 'kitchen staff') return ROLE_KITCHEN_STAFF;
+    return '';
+  }
+
+  // Does Core let this person open the Kitchen app? Core sends "apps"; fall back to the role list if missing.
+  var CORE_KITCHEN_ROLES = ['superadmin', 'manager', 'supervisor', 'storekeeper', 'kitchen crew'];
+  function coreAllowsKitchen(view) {
+    if (!view) return false;
+    if (Array.isArray(view.apps)) {
+      return view.apps.map(function (a) { return String(a || '').trim().toLowerCase(); }).indexOf('kitchen') >= 0;
+    }
+    var r = String(view.role || '').trim().toLowerCase();
+    return CORE_KITCHEN_ROLES.indexOf(r) >= 0 && kitchenRoleFromCore(view.role) !== '';
+  }
+
+  function normPlace_(n) { return String(n == null ? '' : n).trim().toLowerCase().replace(/\s+/g, ' '); }
+
+  // Core place name -> kitchen app kitchen name(s).
+  // Core calls the kitchens "Inanam Central Kitchen" and "Semenyih Central Kitchen"; the kitchen app calls them
+  // "Inanam Capital" and "Semenyih". An outlet maps to the kitchen that supplies it (Core Outlets > Supplied by).
+  var CORE_PLACE_KITCHENS = {
+    'inanam central kitchen': ['Inanam Capital'],
+    'inanam capital': ['Inanam Capital'],
+    'qcc baked lab inanam': ['Inanam Capital'],
+    'semenyih central kitchen': ['Semenyih'],
+    'semenyih': ['Semenyih'],
+    'qcc baked lab semenyih': ['Semenyih']
+  };
+  ['qcc baked imago', 'qcc baked suria sabah', 'qcc baked centerpoint ground floor',
+    'qcc baked centerpoint first floor', 'qcc baked parklane city benoni', 'qcc baked labuan', 'eg mall penampang'
+  ].forEach(function (n) { CORE_PLACE_KITCHENS[n] = ['Inanam Capital']; });
+  ['qcc baked melawati mall', 'qcc baked ioi city mall', 'qcc baked aeon nilai',
+    'qcc baked icity', 'qcc baked mytown mall'
+  ].forEach(function (n) { CORE_PLACE_KITCHENS[n] = ['Semenyih']; });
+
+  function placeList_(v) {
+    if (v == null) return [];
+    if (Array.isArray(v)) return v;
+    return String(v).split(/[,;\n]+/);
+  }
+
+  /**
+   * Kitchens for a Core login view ({ role, workplaces, sites, allSites }).
+   * Super Admin: both. Workplace "All": both. Otherwise the kitchens named in, or supplying, the person's workplaces.
+   * Returns a comma list for the staff "kitchens" field ('' = none).
+   */
+  function kitchensFromCore(view, kitchens) {
+    var role = kitchenRoleFromCore(view && view.role);
+    var known = knownKitchenNames(kitchens && kitchens.length ? kitchens : DEFAULT_KITCHENS);
+    if (role === ROLE_SUPER_ADMIN) return known.join(', ');
+    var places = placeList_(view && view.workplaces);
+    var all = !!(view && view.allSites) || places.some(function (n) { return normPlace_(n) === 'all'; });
+    if (all) return known.join(', ');
+    if (!places.length) places = placeList_(view && view.sites);
+    var out = [];
+    places.forEach(function (n) {
+      (CORE_PLACE_KITCHENS[normPlace_(n)] || []).forEach(function (k) {
+        if (known.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+      });
+    });
+    return known.filter(function (k) { return out.indexOf(k) >= 0; }).join(', ');
+  }
+
+  /** The kitchen staff record for a Core login view: { id, name, role, kitchens, active }. */
+  function staffFromCore(view, kitchens) {
+    return {
+      id: String(view && view.id || '').trim(),
+      name: String(view && view.name || '').trim(),
+      role: kitchenRoleFromCore(view && view.role),
+      kitchens: kitchensFromCore(view, kitchens),
+      active: true
+    };
+  }
+
   var api = {
+    kitchenRoleFromCore: kitchenRoleFromCore,
+    coreAllowsKitchen: coreAllowsKitchen,
+    kitchensFromCore: kitchensFromCore,
+    staffFromCore: staffFromCore,
     PIN_LENGTH: PIN_LENGTH,
     TZ_OFFSET_MINUTES: TZ_OFFSET_MINUTES,
     TZ_NAME: TZ_NAME,
@@ -2194,6 +2295,16 @@ var KITCHEN_APP = (function () {
   var LS_ACTIVE_WINDOW = 'kitchen_test_active_window';
   var LS_ACTIVE_YIELD = 'kitchen_test_active_yield';
   var LS_ACTIVE_HOLD = 'kitchen_test_active_hold';
+  // Shared login with the QCC Apps page and the other apps (same website). See /workspace/hub/README.md.
+  var SESSION_KEY = 'qcc_session';
+  var SESSION_ENV = 'test';
+  var SESSION_VERSION = 2;
+  var LS_OFFLINE_OK = 'kitchen_test_offline_ok';
+  // Kitchen has no login screen. People log in on the QCC Apps page (the hub) and are sent back here (?next=kitchen).
+  // The hub link is filled in by src/build.js from the hub config (TEST hub for the TEST page, REAL hub for the REAL page).
+  var HUB_URL = 'https://qccbakedoperations.github.io/hub-test/';
+  var APP_KEY = 'kitchen';
+  var pub = null;
 
   var mode = 'standalone';
   var clockTimer = null;
@@ -2501,6 +2612,19 @@ var KITCHEN_APP = (function () {
     return canGas() || !KITCHEN.isApiUrlUnset(apiUrl());
   }
   function api(action, payload) {
+    return apiRaw(action, payload).then(function (res) {
+      if (res && !res.ok && state.user && action !== 'checkSession' &&
+          (res.reason === 'expired' || res.reason === 'inactive' || res.reason === 'norole')) {
+        loginEnded(whyFor(res.reason));
+      } else if (res && !res.ok && state.user && res.reason === 'noaccess') {
+        state.user = null;
+        forgetOfflineOk();
+        goHub({ noaccess: true });
+      }
+      return res;
+    });
+  }
+  function apiRaw(action, payload) {
     payload = payload || {};
     if (canGas()) return gasRun(action, payload);
     var url = apiUrl();
@@ -2529,7 +2653,7 @@ var KITCHEN_APP = (function () {
     return new Promise(function (resolve, reject) {
       var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
       if (action === 'getConfig' || action === 'config' || action === 'ping') runner.getConfig();
-      else if (action === 'checkLogin' || action === 'login') runner.checkLogin(payload);
+      else if (action === 'checkSession') runner.checkSession(payload);
       else if (action === 'getStock') runner.getStock(payload);
       else if (action === 'getMovements') runner.getMovements(payload);
       else if (action === 'getLowStock') runner.getLowStock(payload);
@@ -2549,7 +2673,10 @@ var KITCHEN_APP = (function () {
     return m;
   }
   function authPayload() {
-    return { pinHash: state.user && state.user.pinHash, deviceId: state.deviceId };
+    return {
+      token: state.user && state.user.token,
+      deviceId: (state.user && state.user.deviceId) || state.deviceId
+    };
   }
 
   function refreshConfig(force) {
@@ -2560,77 +2687,132 @@ var KITCHEN_APP = (function () {
     }).catch(function () { return false; });
   }
 
-  /* ---------- login ---------- */
-  function loginFails() {
-    try { return JSON.parse(localStorage.getItem(LS_FAILS) || '{"n":0,"until":0}'); } catch (e) { return { n: 0, until: 0 }; }
+  /* ---------- shared login (qcc_session v2): written by the QCC Apps page, never holds a PIN, only Core's token ---------- */
+  // Kitchen has no login of its own: everyone logs in once on the QCC Apps page and gets sent back here.
+  function readStoredSession() {
+    if (mode !== 'standalone') return { session: null, ended: false };
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return { session: null, ended: false }; }
+    if (!s || typeof s !== 'object') return { session: null, ended: false };
+    // Not a v2 login of our kind (TEST / REAL): not ours to use or remove.
+    if (s.v !== SESSION_VERSION || s.env !== SESSION_ENV) return { session: null, ended: false };
+    if (s.pinHash !== undefined) return { session: null, ended: true };
+    if (!/^\d{5}$/.test(String(s.id || '')) || !s.token || !s.deviceId) return { session: null, ended: true };
+    if (!(Number(s.expiresAt) > Date.now())) return { session: null, ended: true };
+    return { session: s, ended: false };
   }
-  function writeFails(rec) { try { localStorage.setItem(LS_FAILS, JSON.stringify(rec)); } catch (e) {} }
-  function isLocked() {
-    var rec = loginFails();
-    if (rec.until && Date.now() >= rec.until) { writeFails({ n: 0, until: 0 }); return false; }
-    return !!(rec.until && Date.now() < rec.until);
+  function clearSharedSession() {
+    if (mode !== 'standalone') return;
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      // Only our kind (TEST or REAL); an old v1 session is removed too.
+      if (!s || s.env === SESSION_ENV || s.v !== SESSION_VERSION) localStorage.removeItem(SESSION_KEY);
+    } catch (e) { try { localStorage.removeItem(SESSION_KEY); } catch (e2) {} }
   }
-  function bumpLock() {
-    var rec = loginFails();
-    rec.n = (rec.n || 0) + 1;
-    if (rec.n >= KITCHEN.LOGIN_MAX_FAILS) {
-      rec.until = Date.now() + KITCHEN.LOGIN_LOCK_MS;
-      rec.n = 0;
+  function sessionIsOfflineOk(s) {
+    try {
+      var raw = localStorage.getItem(LS_OFFLINE_OK);
+      if (!raw) return false;
+      var rec = JSON.parse(raw);
+      return !!(rec && rec.id === String(s.id) && rec.token === String(s.token));
+    } catch (e) { return false; }
+  }
+  function rememberOfflineOk(user) {
+    try { localStorage.setItem(LS_OFFLINE_OK, JSON.stringify({ id: String(user.id), token: String(user.token) })); } catch (e) {}
+  }
+  function forgetOfflineOk() { try { localStorage.removeItem(LS_OFFLINE_OK); } catch (e) {} }
+
+  /* ---------- sending people to the QCC Apps page ---------- */
+  // opts: next (come back to Kitchen after logging in), why ('ended'|'inactive'|'norole'), noaccess (turned away)
+  function hubLink(opts) {
+    opts = opts || {};
+    var q = [];
+    if (opts.next) q.push('next=' + APP_KEY);
+    if (opts.noaccess) q.push('noaccess=' + APP_KEY);
+    if (opts.why) q.push('why=' + opts.why);
+    return HUB_URL + (q.length ? '?' + q.join('&') : '');
+  }
+  function hubUnset() { return !/^https:\/\/[^\s?#]+\/$/.test(HUB_URL); }
+  function goHub(opts) {
+    state.user = null;
+    showScreen('login');
+    gateMessage('Going to the QCC Apps page…', '');
+    if (hubUnset()) { gateMessage('', 'The QCC Apps link is not set up yet.'); return; }
+    KITCHEN_APP_NAV(hubLink(opts));
+  }
+  function KITCHEN_APP_NAV(url) {
+    if (pub && pub.navigate) pub.navigate(url);
+    else window.location.replace(url);
+  }
+  function gateMessage(ok, err, retry) {
+    setText('ok-login', ok || '');
+    setText('e-login', err || '');
+    show($('btn-gate-retry'), !!retry);
+    var link = $('link-gate-hub');
+    if (link) { link.href = hubUnset() ? '#' : hubLink({ next: true }); show(link, !!(err || retry) && !hubUnset()); }
+  }
+  function whyFor(reason) {
+    return reason === 'inactive' ? 'inactive' : (reason === 'norole' ? 'norole' : 'ended');
+  }
+  function isOnlineNow() {
+    return state.online && !(typeof navigator !== 'undefined' && navigator.onLine === false);
+  }
+
+  /* ---------- the gate: checks the shared login, then enters, or sends the person to the QCC Apps page ---------- */
+  function startGate() {
+    state.user = null;
+    showScreen('login');
+    if (mode !== 'standalone') {
+      // The Apps Script page cannot see the QCC Apps login (different website): point to the QCC Apps page.
+      gateMessage('', 'QCC Kitchen opens from the QCC Apps page. Log in there first.', false);
+      return Promise.resolve(false);
     }
-    writeFails(rec);
-  }
-  function clearLock() { writeFails({ n: 0, until: 0 }); }
-
-  function renderPinDots() {
-    var wrap = $('pin-dots');
-    if (!wrap) return;
-    var spans = wrap.querySelectorAll('span');
-    for (var i = 0; i < spans.length; i++) spans[i].className = i < state.pin.length ? 'on' : '';
-  }
-
-  function boundOfflineLogin(pin) {
-    if (state.boundId && pin !== state.boundId) {
-      var list = state.config.staff || [];
-      var hash = state.config.pinSalt ? KITCHEN.hashPin(pin, state.config.pinSalt) : '';
-      var found = null;
-      for (var i = 0; i < list.length; i++) {
-        if (String(list[i].pinHash || '').toLowerCase() === hash) { found = list[i]; break; }
+    var found = readStoredSession();
+    if (!found.session) {
+      if (found.ended) clearSharedSession();
+      forgetOfflineOk();
+      if (!isOnlineNow()) {
+        gateMessage('', 'You are not logged in. Connect to the internet and open Kitchen from the QCC Apps page.', true);
+        return Promise.resolve(false);
       }
-      if (found && KITCHEN.canLoginOffline(found.role)) {
-        return { ok: false, reason: 'bound', error: KITCHEN.loginErrorText('bound') };
+      goHub({ next: true, why: found.ended ? 'ended' : '' });
+      return Promise.resolve(false);
+    }
+    var s = found.session;
+    if (!KITCHEN.coreAllowsKitchen(s)) { goHub({ noaccess: true }); return Promise.resolve(false); }
+    if (!isOnlineNow()) {
+      // Offline: only a login that the Kitchen server already confirmed on this phone may be used.
+      if (!sessionIsOfflineOk(s)) {
+        gateMessage('', 'Connect to the internet once to open Kitchen with your QCC Apps login.', true);
+        return Promise.resolve(false);
       }
+      enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s);
+      return Promise.resolve(true);
     }
-    if (state.boundId && pin !== state.boundId) {
-      // Managers are not in the offline list; treat as needs internet / wrong
-      return { ok: false, reason: 'wrong' };
-    }
-    return KITCHEN.checkStaffLogin(pin, state.config.staff || [], state.config.pinSalt);
-  }
-
-  function tryOnlineLogin(pin) {
-    if (!isApiReady() && mode === 'standalone') {
-      return Promise.resolve({ ok: false, reason: 'wrong', error: 'Sheet link not set yet' });
-    }
-    var go = function () {
-      return api('checkLogin', {
-        pinHash: KITCHEN.hashPin(pin, state.config.pinSalt || ''),
-        deviceId: state.deviceId
-      }).then(function (res) {
-        if (!res || !res.ok) return res || { ok: false, reason: 'wrong' };
-        res.id = res.id || pin;
-        return res;
-      });
-    };
-    if (state.config.pinSalt) return go();
-    return refreshConfig(true).then(function () { return go(); });
-  }
-
-  function finishLogin(found, bindPhone) {
-    clearLock();
-    setText('e-login', '');
-    if (bindPhone || !state.boundId) saveBound(found.id, found.name, true);
-    if (found.id === state.boundId) saveBound(found.id, found.name, true);
-    enterSession(found);
+    gateMessage('Checking your login…', '');
+    return api('checkSession', { token: String(s.token), deviceId: String(s.deviceId) }).then(function (res) {
+      if (res && res.ok) {
+        rememberOfflineOk({ id: s.id, token: s.token });
+        enterSession(res, s);
+        return true;
+      }
+      var reason = res && res.reason;
+      if (reason === 'noaccess') { forgetOfflineOk(); goHub({ noaccess: true }); return false; }
+      if (reason === 'expired' || reason === 'inactive' || reason === 'norole') {
+        clearSharedSession();
+        forgetOfflineOk();
+        goHub({ next: true, why: whyFor(reason) });
+        return false;
+      }
+      // Core or the Kitchen server could not be reached: use the last confirmed login if there is one.
+      if (sessionIsOfflineOk(s)) { enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s); return true; }
+      gateMessage('', (res && res.error) || 'Could not check your login. Try again.', true);
+      return false;
+    }).catch(function () {
+      if (sessionIsOfflineOk(s)) { enterSession(KITCHEN.staffFromCore(s, state.config.kitchens), s); return true; }
+      gateMessage('', 'Could not reach the Kitchen sheet. Try again.', true);
+      return false;
+    });
   }
 
   function refreshStockCache() {
@@ -2645,17 +2827,16 @@ var KITCHEN_APP = (function () {
     }).catch(function () {});
   }
 
-  function enterSession(found) {
-    state.loginPurpose = 'session';
-    state.pin = '';
-    renderPinDots();
+  function enterSession(found, hubSession) {
     state.user = {
       name: found.name,
       id: found.id,
       role: KITCHEN.canonRole(found.role),
-      kitchens: found.kitchens || found.outlets || '',
+      kitchens: found.kitchens || '',
       canRecord: typeof found.canRecord === 'boolean' ? found.canRecord : KITCHEN.canRecordStock(found, state.config.permissions),
-      pinHash: state.config.pinSalt && found.id ? KITCHEN.hashPin(found.id, state.config.pinSalt) : (found.pinHash || '')
+      token: String(hubSession.token),
+      deviceId: String(hubSession.deviceId),
+      expiresAt: Number(hubSession.expiresAt) || 0
     };
     pickDefaultKitchen();
     showScreen(KITCHEN.screenForRole(state.user.role));
@@ -2666,12 +2847,24 @@ var KITCHEN_APP = (function () {
     }
   }
 
+  // Someone pressed Log out: end the login on every QCC app on this phone and go to the QCC Apps page.
   function doLogout() {
     state.user = null;
-    state.pin = '';
     state.record = { direction: 'In', item: null, confirm: false };
-    state.loginPurpose = state.boundId ? 'session' : 'bind';
-    showScreen('login');
+    clearSharedSession();
+    forgetOfflineOk();
+    goHub({});
+  }
+  // The server says the login has ended (token expired, PIN reset, made inactive, logged out everywhere): back to the QCC Apps page.
+  function loginEnded(why) {
+    state.user = null;
+    clearSharedSession();
+    forgetOfflineOk();
+    goHub({ next: true, why: why });
+  }
+  // Entries saved offline stay on the phone. Only the person who saved them sends them (the server refuses someone else's).
+  function ownsQueued(row) {
+    return !row || !row.staffId || !state.user || String(row.staffId) === String(state.user.id);
   }
 
   function pickDefaultKitchen() {
@@ -2696,82 +2889,6 @@ var KITCHEN_APP = (function () {
     return KITCHEN.canRecordStock(state.user, state.config.permissions);
   }
 
-  function submitPin() {
-    var pin = state.pin;
-    state.pin = '';
-    renderPinDots();
-    setText('ok-login', '');
-    if (isLocked()) {
-      setText('e-login', KITCHEN.loginErrorText('locked'));
-      return;
-    }
-    if (!/^\d{5}$/.test(pin)) {
-      setText('e-login', 'Enter your 5-digit employee ID');
-      return;
-    }
-    if (state.unlock && pin === state.boundId) {
-      state.unlock = false;
-      $('btn-unlock-cancel').style.display = 'none';
-    }
-    if (state.loginPurpose === 'change-staff') {
-      if (!state.online) { setText('e-login', KITCHEN.loginErrorText('offline-change-staff')); return; }
-      setText('e-login', 'Checking…');
-      tryOnlineLogin(pin).then(function (res) {
-        if (res && res.ok) {
-          saveBound(res.id, res.name, true);
-          finishLogin(res, true);
-          return;
-        }
-        if (res && res.reason === 'locked') { setText('e-login', KITCHEN.loginErrorText('locked')); return; }
-        bumpLock();
-        setText('e-login', (res && res.error) || KITCHEN.loginErrorText(res && res.reason));
-      }).catch(function (err) {
-        bumpLock();
-        setText('e-login', shortErr(err));
-      });
-      return;
-    }
-    if (state.online && isApiReady()) {
-      setText('e-login', 'Checking…');
-      tryOnlineLogin(pin).then(function (res) {
-        if (res && res.ok) {
-          var role = KITCHEN.canonRole(res.role);
-          if (state.boundId && res.id !== state.boundId && KITCHEN.canLoginOffline(role) && state.loginPurpose !== 'change-staff') {
-            setText('e-login', KITCHEN.loginErrorText('bound'));
-            return;
-          }
-          finishLogin(res, !state.boundId);
-          return;
-        }
-        if (res && res.reason === 'locked') { setText('e-login', KITCHEN.loginErrorText('locked')); return; }
-        if (res && res.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
-        var offline = boundOfflineLogin(pin);
-        if (offline.ok) { finishLogin(offline, false); return; }
-        if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
-        bumpLock();
-        setText('e-login', (res && res.error) || KITCHEN.loginErrorText(res && res.reason));
-      }).catch(function () {
-        var offline = boundOfflineLogin(pin);
-        if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
-        if (offline.ok) { finishLogin(offline, false); return; }
-        bumpLock();
-        if (offline.reason === 'bound') setText('e-login', offline.error);
-        else setText('e-login', KITCHEN.loginErrorText(offline.reason === 'wrong' ? 'wrong' : offline.reason) + (offline.reason === 'wrong' ? '. Manager, Admin/Manager or Super Admin login needs internet.' : ''));
-      });
-      return;
-    }
-    if (!state.boundId) {
-      setText('e-login', KITCHEN.loginErrorText('offline-bind'));
-      return;
-    }
-    var offline = boundOfflineLogin(pin);
-    if (offline.reason === 'inactive') { setText('e-login', KITCHEN.loginErrorText('inactive')); return; }
-    if (offline.ok) { finishLogin(offline, false); return; }
-    bumpLock();
-    if (offline.reason === 'bound') setText('e-login', offline.error);
-    else setText('e-login', KITCHEN.loginErrorText('wrong') + '. Manager, Admin/Manager or Super Admin login needs internet.');
-  }
-
   /* ---------- sync ---------- */
   function syncPending() {
     if (state.syncing || !state.online || !state.user) return Promise.resolve();
@@ -2782,7 +2899,9 @@ var KITCHEN_APP = (function () {
 
   function syncPendingMovements() {
     if (!state.online || !state.user) return Promise.resolve();
-    var rows = queueRows();
+    var allRows = queueRows();
+    var rows = allRows.filter(ownsQueued);
+    var otherRows = allRows.filter(function (r) { return !ownsQueued(r); });
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
@@ -2801,7 +2920,7 @@ var KITCHEN_APP = (function () {
         if (errMap[m.movementId]) m._error = errMap[m.movementId];
         left.push(m);
       });
-      writeQueue(left);
+      writeQueue(otherRows.concat(left));
       if (res.saved && res.saved.length && (state.screen === 'stock' || state.screen === 'lowstock')) {
         if (state.screen === 'stock') loadStock();
         else loadLowStock();
@@ -2815,7 +2934,9 @@ var KITCHEN_APP = (function () {
 
   function syncPendingDeliveries() {
     if (!state.online || !state.user) return Promise.resolve();
-    var rows = deliveryQueueRows();
+    var allRows = deliveryQueueRows();
+    var rows = allRows.filter(ownsQueued);
+    var otherRows = allRows.filter(function (r) { return !ownsQueued(r); });
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
@@ -2834,7 +2955,7 @@ var KITCHEN_APP = (function () {
         if (errMap[d.deliveryId]) d._error = errMap[d.deliveryId];
         left.push(d);
       });
-      writeDeliveryQueue(left);
+      writeDeliveryQueue(otherRows.concat(left));
       if (res.suppliers) state.config.suppliers = res.suppliers;
       if (res.recentDeliveries) state.config.recentDeliveries = res.recentDeliveries;
       if (res.suppliers || res.recentDeliveries) {
@@ -2854,7 +2975,9 @@ var KITCHEN_APP = (function () {
 
   function syncPendingReturns() {
     if (!state.online || !state.user) return Promise.resolve();
-    var rows = returnQueueRows();
+    var allRows = returnQueueRows();
+    var rows = allRows.filter(ownsQueued);
+    var otherRows = allRows.filter(function (r) { return !ownsQueued(r); });
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
@@ -2873,7 +2996,7 @@ var KITCHEN_APP = (function () {
         if (errMap[d.returnId]) d._error = errMap[d.returnId];
         left.push(d);
       });
-      writeReturnQueue(left);
+      writeReturnQueue(otherRows.concat(left));
       if (res.suppliers) state.config.suppliers = res.suppliers;
       if (res.recentDeliveries) state.config.recentDeliveries = res.recentDeliveries;
       if (res.suppliers || res.recentDeliveries) {
@@ -2937,6 +3060,8 @@ var KITCHEN_APP = (function () {
     var online = state.online;
     var user = state.user;
     var brand = '<span class="brand">[TEST] Kitchen</span>';
+    // Back to the QCC Apps page. A plain link to the hub (no ?next): the shared login stays, so the hub shows the app list.
+    var appsLink = mode === 'standalone' ? '<a class="apps-back" href="' + escapeAttr(hubUnset() ? '#' : HUB_URL) + '" target="_top" aria-label="Back to QCC Apps">\u2190 Apps</a>' : '';
     var meta = '<span class="meta"><span class="dot' + (online ? '' : ' off') + '"></span>' + (online ? 'Online' : 'Offline') + '</span>';
     var pending = '<span class="pending-pill' + (state.pendingCount ? '' : ' ok') + '" data-pending-pill>' +
       (state.pendingCount ? (state.syncing ? 'Sending…' : state.pendingCount + ' to send') : 'All sent') + '</span>';
@@ -2955,7 +3080,7 @@ var KITCHEN_APP = (function () {
         clock +
         '</div>';
     }
-    el.innerHTML = '<div class="topbar-main">' + brand + meta + right + '</div>' + idbar;
+    el.innerHTML = '<div class="topbar-main">' + appsLink + brand + meta + right + '</div>' + idbar;
   }
 
   function renderTopbars() {
@@ -2972,11 +3097,8 @@ var KITCHEN_APP = (function () {
   }
 
   function renderLogin() {
-    var first = !state.boundId;
-    $('login-title').textContent = state.loginPurpose === 'change-staff' ? 'Change staff' : (first ? 'Set up this phone' : 'Login');
-    $('login-prompt').textContent = first
-      ? 'Enter your 5-digit employee ID. This phone will be tied to you.'
-      : (state.boundName ? ('Welcome back, ' + state.boundName + '. Enter your 5-digit employee ID') : 'Enter your 5-digit employee ID');
+    $('login-title').textContent = 'QCC Kitchen';
+    $('login-prompt').textContent = 'Kitchen uses your login from the QCC Apps page.';
     var urlWrap = $('setup-url-wrap');
     var showUrl = mode === 'standalone' && KITCHEN.isApiUrlUnset(apiUrl());
     if (urlWrap) urlWrap.style.display = showUrl ? 'block' : 'none';
@@ -2984,11 +3106,6 @@ var KITCHEN_APP = (function () {
       var inp = $('setup-url');
       if (inp && !inp.value) inp.value = state.apiUrl || '';
     }
-    var change = $('btn-change-staff');
-    if (change) change.style.display = state.boundId && state.loginPurpose !== 'change-staff' ? '' : 'none';
-    var cancel = $('btn-unlock-cancel');
-    if (cancel) cancel.style.display = state.loginPurpose === 'change-staff' ? '' : 'none';
-    renderPinDots();
     renderWhatsNew();
   }
 
@@ -4468,47 +4585,9 @@ var KITCHEN_APP = (function () {
     if (!actEl) return;
     var act = actEl.getAttribute('data-act');
     if (act === 'takeover') { claimWindow(); return; }
-    if (act === 'pin') {
-      if (state.pin.length >= 5) return;
-      state.pin += actEl.getAttribute('data-k');
-      renderPinDots();
-      setText('e-login', '');
-      if (state.pin.length === 5) submitPin();
-      return;
-    }
-    if (act === 'pin-clear') { state.pin = ''; renderPinDots(); setText('e-login', ''); return; }
-    if (act === 'pin-del') { state.pin = state.pin.slice(0, -1); renderPinDots(); return; }
+    if (act === 'gate-retry') { startGate(); return; }
     if (act === 'whatsnew-open') { openWhatsNew(true); return; }
     if (act === 'whatsnew-ok') { closeWhatsNew(); return; }
-    if (act === 'refresh-config') {
-      if (!state.online) { setText('e-login', 'Refresh needs internet'); return; }
-      var urlInp = $('setup-url');
-      if (urlInp && urlInp.value) {
-        state.apiUrl = urlInp.value.trim().replace(/\/+$/, '');
-        try { localStorage.setItem(LS_URL, state.apiUrl); } catch (e) {}
-      }
-      setText('e-login', '');
-      setText('ok-login', 'Refreshing…');
-      refreshConfig(true).then(function (ok) {
-        setText('ok-login', ok ? 'Staff list updated.' : '');
-        if (!ok) setText('e-login', 'Could not refresh');
-      });
-      return;
-    }
-    if (act === 'change-staff') {
-      if (!state.online) { setText('e-login', KITCHEN.loginErrorText('offline-change-staff')); return; }
-      state.loginPurpose = 'change-staff';
-      state.pin = '';
-      renderLogin();
-      return;
-    }
-    if (act === 'unlock-cancel') {
-      state.loginPurpose = 'session';
-      state.pin = '';
-      setText('e-login', '');
-      renderLogin();
-      return;
-    }
     if (act === 'logout') { doLogout(); return; }
     if (act === 'back-home') { showScreen(roleHome()); return; }
     if (act === 'pick-kitchen') {
@@ -4730,6 +4809,7 @@ var KITCHEN_APP = (function () {
     state.online = true;
     updateOnlineBanner();
     renderTopbars();
+    if (!state.user && state.screen === 'login') { startGate(); return; }
     syncPending();
   }
   function onOffline() {
@@ -4759,13 +4839,13 @@ var KITCHEN_APP = (function () {
   function bootNotes() {
     var raw = null;
     try { raw = localStorage.getItem(LS_SEEN_NOTES); } catch (e) {}
-    var boot = KITCHEN.seenNotesAtBoot({ current: KITCHEN.APP_VERSION, raw: raw, hasSetup: !!state.boundId });
+    var boot = KITCHEN.seenNotesAtBoot({ current: KITCHEN.APP_VERSION, raw: raw, hasSetup: true });
     state.notesSeen = boot.seen;
     if (boot.store != null) {
       try { localStorage.setItem(LS_SEEN_NOTES, String(boot.store)); } catch (e) {}
     }
     var unseen = KITCHEN.unseenReleaseNotes(state.notesSeen, KITCHEN.APP_VERSION);
-    if (unseen.length && state.boundId) {
+    if (unseen.length) {
       state.whatsnew = unseen;
     }
   }
@@ -4806,18 +4886,32 @@ var KITCHEN_APP = (function () {
     }
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('storage', function (ev) {
+      if (!ev || ev.key !== SESSION_KEY || mode !== 'standalone') return;
+      var cur = readStoredSession().session;
+      if (state.user && (!cur || String(cur.token) !== String(state.user.token))) {
+        // Logged out (or logged in as someone else) in another QCC app on this phone.
+        state.user = null;
+        startGate();
+      } else if (!state.user && cur && state.screen === 'login') {
+        startGate();
+      }
+    });
     setupServiceWorker();
     if (mode === 'standalone' && !state.apiUrl && !KITCHEN.isApiUrlUnset(DEFAULT_API_URL)) {
       state.apiUrl = DEFAULT_API_URL;
     }
-    state.loginPurpose = state.boundId ? 'session' : 'bind';
     showScreen('login');
     if (state.online && isApiReady()) refreshConfig(true);
+    startGate();
     if (clockTimer) clearInterval(clockTimer);
     clockTimer = setInterval(tickClocks, 15000);
   }
 
-  return { boot: boot };
+  return (pub = {
+    boot: boot,
+    navigate: function (url) { window.location.replace(url); }
+  });
 })();
 
 
