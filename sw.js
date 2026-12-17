@@ -4,7 +4,7 @@
  * Cache name and prefix are filled in by src/build.js.
  * Real app (kitchen-shell-*) and test app (hr-test-shell-*) can share an origin.
  */
-var CACHE = 'kitchen-test-shell-v3';
+var CACHE = 'kitchen-test-shell-v4';
 var CACHE_PREFIX = 'kitchen-test-shell-';
 var ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 

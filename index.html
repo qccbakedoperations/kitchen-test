@@ -806,7 +806,7 @@ var KITCHEN = (function () {
   var TZ_NAME = 'Asia/Kuching';
   var LOGIN_MAX_FAILS = 5;
   var LOGIN_LOCK_MS = 5 * 60 * 1000;
-  var MAX_DEVICE_LEN = 40;
+  var MAX_DEVICE_LEN = 80;
   var STAFF_ACTIVE = 'Active';
   var STAFF_LEFT = 'Left';
   var STAFF_INACTIVE_MESSAGE = 'This ID is no longer active. Please see your manager.';
@@ -1962,9 +1962,6 @@ var KITCHEN = (function () {
     if (reason === 'offline-superadmin') return 'Super Admin login needs internet';
     if (reason === 'locked') return 'Too many tries. Try again in 5 minutes.';
     if (reason === 'inactive') return STAFF_INACTIVE_MESSAGE;
-    if (reason === 'bound') return 'This phone is set up for another staff member. Use Change staff (needs internet).';
-    if (reason === 'offline-bind') return 'Setting up this phone needs internet.';
-    if (reason === 'offline-change-staff') return 'Change staff needs internet.';
     if (reason === 'offline-items') return 'Loading the item list needs internet the first time.';
     return 'Wrong code';
   }
@@ -1983,8 +1980,15 @@ var KITCHEN = (function () {
     return u.indexOf(realTok) >= 0 || u.indexOf(testTok) >= 0;
   }
 
-  var APP_VERSION = 3;
+  var APP_VERSION = 4;
   var RELEASE_NOTES = [
+    {
+      version: 4,
+      date: '2026-12-17',
+      notes: [
+        'Kitchen opens instantly; your login is checked in the background. Each saved record now notes the device it was saved on.'
+      ]
+    },
     {
       version: 3,
       date: '2026-12-17',
@@ -2362,9 +2366,6 @@ var KITCHEN_APP = (function () {
   var LS_URL = 'kitchen_test_api_url';
   var LS_DEVICE = 'kitchen_test_device';
   var LS_DEVICE_ID = 'kitchen_test_device_id';
-  var LS_BOUND_ID = 'kitchen_test_bound_id';
-  var LS_BOUND_NAME = 'kitchen_test_bound_name';
-  var LS_BOUND_ACTIVE = 'kitchen_test_bound_active';
   var LS_CONFIG = 'kitchen_test_config';
   var LS_FAILS = 'kitchen_test_login_fails';
   var LS_QUEUE = 'kitchen_test_queue';
@@ -2399,9 +2400,6 @@ var KITCHEN_APP = (function () {
     user: null,
     device: '',
     deviceId: '',
-    boundId: '',
-    boundName: '',
-    boundActive: true,
     apiUrl: '',
     config: { kitchens: [], staff: [], items: [], permissions: [], pinSalt: '', fetchedAt: null },
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -2490,10 +2488,6 @@ var KITCHEN_APP = (function () {
       state.apiUrl = localStorage.getItem(LS_URL) || '';
       state.device = localStorage.getItem(LS_DEVICE) || '';
       state.deviceId = localStorage.getItem(LS_DEVICE_ID) || '';
-      state.boundId = localStorage.getItem(LS_BOUND_ID) || '';
-      state.boundName = localStorage.getItem(LS_BOUND_NAME) || '';
-      var ba = localStorage.getItem(LS_BOUND_ACTIVE);
-      state.boundActive = ba !== 'false';
       state.kitchen = localStorage.getItem(LS_KITCHEN) || '';
       var raw = localStorage.getItem(LS_CONFIG);
       if (raw) {
@@ -2506,17 +2500,6 @@ var KITCHEN_APP = (function () {
       try { localStorage.setItem(LS_DEVICE_ID, state.deviceId); } catch (e2) {}
     }
     recountPending();
-  }
-
-  function saveBound(id, name, active) {
-    state.boundId = id || '';
-    state.boundName = name || '';
-    state.boundActive = active !== false;
-    try {
-      localStorage.setItem(LS_BOUND_ID, state.boundId);
-      localStorage.setItem(LS_BOUND_NAME, state.boundName);
-      localStorage.setItem(LS_BOUND_ACTIVE, state.boundActive ? 'true' : 'false');
-    } catch (e) {}
   }
 
   function saveSelectedKitchen(name) {
@@ -2756,6 +2739,59 @@ var KITCHEN_APP = (function () {
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No internet';
     return m;
   }
+  /* ---------- device info: a short label from the browser, plus a random ID kept on this phone. No permission or prompt. ---------- */
+  var deviceModel_ = '';
+  function deviceLabel_() {
+    var ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    var uad = typeof navigator !== 'undefined' ? navigator.userAgentData : null;
+    var parts = [];
+    var os = '';
+    var m;
+    if (/iPhone/.test(ua)) { m = /iPhone OS (\d+)/.exec(ua); os = 'iPhone' + (m ? ' · iOS ' + m[1] : ''); }
+    else if (/iPad/.test(ua)) { m = /CPU OS (\d+)/.exec(ua); os = 'iPad' + (m ? ' · iPadOS ' + m[1] : ''); }
+    else if (/Android/.test(ua)) { m = /Android (\d+(?:\.\d+)?)/.exec(ua); os = 'Android' + (m ? ' ' + m[1] : ''); }
+    else if (/Windows/.test(ua)) os = 'Windows';
+    else if (/Mac OS X/.test(ua)) os = 'Mac';
+    else if (/Linux/.test(ua)) os = 'Linux';
+    else if (uad && uad.platform) os = String(uad.platform);
+    var browser = '';
+    if (/EdgA?\//.test(ua) || /EdgiOS/.test(ua)) browser = 'Edge';
+    else if (/SamsungBrowser\//.test(ua)) browser = 'Samsung Internet';
+    else if (/OPR\/|Opera/.test(ua)) browser = 'Opera';
+    else if (/Firefox\/|FxiOS/.test(ua)) browser = 'Firefox';
+    else if (/CriOS\//.test(ua)) browser = 'Chrome';
+    else if (/Chrome\//.test(ua)) browser = 'Chrome';
+    else if (/Safari\//.test(ua)) browser = 'Safari';
+    if (os) parts.push(os);
+    if (browser) parts.push(browser);
+    var model = deviceModel_;
+    if (!model && /Android/.test(ua)) {
+      m = /Android [^;)]*;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?[;)]/.exec(ua);
+      if (m) model = m[1].trim();
+      if (/^(K|wv|Mobile|U|en-[a-z]+)$/i.test(model) || /^[a-z]{2}-[A-Z]{2}$/.test(model)) model = '';
+    }
+    if (model) parts.push(model);
+    return parts.join(' · ').slice(0, 80) || 'Unknown device';
+  }
+  // Chrome/Edge on Android can tell the model through client hints (no prompt). Used from the next record on.
+  function loadDeviceModel_() {
+    try {
+      var uad = navigator.userAgentData;
+      if (!uad || !uad.getHighEntropyValues) return;
+      uad.getHighEntropyValues(['model', 'platformVersion']).then(function (v) {
+        if (v && v.model) deviceModel_ = String(v.model).trim();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function deviceUid_() {
+    return String(state.deviceId || '');
+  }
+  function addDeviceInfo_(payload) {
+    payload.device = deviceLabel_();
+    payload.deviceUid = deviceUid_();
+    return payload;
+  }
+
   function authPayload() {
     return {
       token: state.user && state.user.token,
@@ -2851,17 +2887,36 @@ var KITCHEN_APP = (function () {
     return state.online && !(typeof navigator !== 'undefined' && navigator.onLine === false);
   }
 
-  /* ---------- the gate: checks the shared login, then enters, or sends the person to the QCC Apps page ---------- */
+  /* ---------- the gate: opens Kitchen straight away from the hub login, then checks it in the background ---------- */
+  // state.loginCheck: 'pending' while the background checkSession is running, 'done' once the server confirmed,
+  // 'unconfirmed' if the server could not be reached and this phone had no earlier confirmation.
+  function cachedView_(s) {
+    try {
+      var rec = JSON.parse(localStorage.getItem(LS_OFFLINE_OK) || 'null');
+      if (rec && rec.view && rec.id === String(s.id) && rec.token === String(s.token)) return rec.view;
+    } catch (e) {}
+    return null;
+  }
+  // First open with nothing cached: use the role and kitchen the hub login itself gives (kitchen app names).
+  function provisionalView_(s) {
+    var v = KITCHEN.staffFromCore(s, state.config.kitchens);
+    return { id: v.id, name: v.name || s.name, role: v.role, kitchens: v.kitchens, viewOnly: !!v.viewOnly, shared: !!v.shared };
+  }
+  function viewSignature_(u) {
+    return [u.role, u.kitchens || '', !!u.viewOnly, !!u.shared, String(u.canRecord)].join('|');
+  }
   function startGate() {
     state.user = null;
-    showScreen('login');
+    state.loginCheck = '';
     if (mode !== 'standalone') {
       // The Apps Script page cannot see the QCC Apps login (different website): point to the QCC Apps page.
+      showScreen('login');
       gateMessage('', 'QCC Kitchen opens from the QCC Apps page. Log in there first.', false);
       return Promise.resolve(false);
     }
     var found = readStoredSession();
     if (!found.session) {
+      showScreen('login');
       if (found.ended) clearSharedSession();
       forgetOfflineOk();
       if (!isOnlineNow()) {
@@ -2872,40 +2927,88 @@ var KITCHEN_APP = (function () {
       return Promise.resolve(false);
     }
     var s = found.session;
-    if (!KITCHEN.coreAllowsKitchen(s)) { goHub({ noaccess: true }); return Promise.resolve(false); }
+    if (!KITCHEN.coreAllowsKitchen(s)) { showScreen('login'); goHub({ noaccess: true }); return Promise.resolve(false); }
+    var cached = cachedView_(s);
     if (!isOnlineNow()) {
+      showScreen('login');
       // Offline: only a login that the Kitchen server already confirmed on this phone may be used.
       if (!sessionIsOfflineOk(s)) {
         gateMessage('', 'Connect to the internet once to open Kitchen with your QCC Apps login.', true);
         return Promise.resolve(false);
       }
+      state.loginCheck = cached ? 'done' : '';
       enterSession(offlineView(s), s);
       return Promise.resolve(true);
     }
-    gateMessage('Checking your login…', '');
-    return api('checkSession', { token: String(s.token), deviceId: String(s.deviceId) }).then(function (res) {
+    // Online: open at once from the cached role and kitchen (or from the hub login on the first open),
+    // then check the login with the server in the background.
+    state.loginCheck = cached ? 'done' : 'pending';
+    enterSession(cached || provisionalView_(s), s);
+    state.loginCheckPromise = backgroundCheck_(s);
+    return state.loginCheckPromise;
+  }
+
+  function backgroundCheck_(s) {
+    state.loginCheck = state.loginCheck === 'done' && cachedView_(s) ? 'done' : 'pending';
+    return apiRaw('checkSession', { token: String(s.token), deviceId: String(s.deviceId) }).then(function (res) {
+      if (!state.user || String(state.user.token) !== String(s.token)) return false; // logged out or changed meanwhile
       if (res && res.ok) {
         rememberOfflineOk({ id: s.id, token: s.token }, res);
-        enterSession(res, s);
+        state.loginCheck = 'done';
+        applyCheckedView_(res);
         return true;
       }
       var reason = res && res.reason;
-      if (reason === 'noaccess') { forgetOfflineOk(); goHub({ noaccess: true }); return false; }
+      if (reason === 'noaccess') {
+        state.user = null;
+        forgetOfflineOk();
+        goHub({ noaccess: true });
+        return false;
+      }
       if (reason === 'expired' || reason === 'inactive' || reason === 'norole') {
         clearSharedSession();
         forgetOfflineOk();
-        goHub({ next: true, why: whyFor(reason) });
+        loginEnded(whyFor(reason));
         return false;
       }
-      // Core or the Kitchen server could not be reached: use the last confirmed login if there is one.
-      if (sessionIsOfflineOk(s)) { enterSession(offlineView(s), s); return true; }
-      gateMessage('', (res && res.error) || 'Could not check your login. Try again.', true);
-      return false;
+      return checkUnreachable_(s);
     }).catch(function () {
-      if (sessionIsOfflineOk(s)) { enterSession(offlineView(s), s); return true; }
-      gateMessage('', 'Could not reach the Kitchen sheet. Try again.', true);
-      return false;
+      if (!state.user || String(state.user.token) !== String(s.token)) return false;
+      return checkUnreachable_(s);
     });
+  }
+  // Server or Core not reachable: keep working if this phone confirmed this login before; otherwise say so inline.
+  function checkUnreachable_(s) {
+    if (sessionIsOfflineOk(s)) { state.loginCheck = 'done'; rerenderCurrent_(); return true; }
+    state.loginCheck = 'unconfirmed';
+    rerenderCurrent_();
+    return false;
+  }
+  // The server's answer replaces the cached view; if role or kitchen changed, the screen updates quietly.
+  function applyCheckedView_(res) {
+    var u = state.user;
+    var before = viewSignature_(u);
+    var beforeHome = KITCHEN.screenForRole(u.role);
+    u.name = res.name || u.name;
+    u.role = KITCHEN.canonRole(res.role);
+    u.kitchens = res.kitchens || '';
+    u.viewOnly = !!res.viewOnly;
+    u.shared = !!res.shared;
+    if (typeof res.canRecord === 'boolean') u.canRecord = res.canRecord;
+    pickDefaultKitchen();
+    var home = KITCHEN.screenForRole(u.role);
+    if (u.viewOnly && ['home', 'stock'].indexOf(state.screen) < 0) { showScreen('home'); return; }
+    if ((state.screen === 'home' || state.screen === 'manager') && state.screen !== home) { showScreen(home); return; }
+    if (before !== viewSignature_(u) || beforeHome !== home) rerenderCurrent_();
+    else renderTopbars();
+    if (state.screen === 'stock') loadStock();
+  }
+  function rerenderCurrent_() {
+    if (!state.user) return;
+    var name = state.screen;
+    if (name === 'home') renderHome();
+    else if (name === 'manager') renderManager();
+    renderTopbars();
   }
 
   function refreshStockCache() {
@@ -3001,7 +3104,7 @@ var KITCHEN_APP = (function () {
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
-    var payload = authPayload();
+    var payload = addDeviceInfo_(authPayload());
     payload.movements = rows;
     return api('syncMovements', payload).then(function (res) {
       state.syncing = false;
@@ -3036,7 +3139,7 @@ var KITCHEN_APP = (function () {
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
-    var payload = authPayload();
+    var payload = addDeviceInfo_(authPayload());
     payload.deliveries = rows;
     return api('syncDeliveries', payload).then(function (res) {
       state.syncing = false;
@@ -3077,7 +3180,7 @@ var KITCHEN_APP = (function () {
     if (!rows.length) return Promise.resolve();
     state.syncing = true;
     updatePendingPills();
-    var payload = authPayload();
+    var payload = addDeviceInfo_(authPayload());
     payload.returns = rows;
     return api('syncReturns', payload).then(function (res) {
       state.syncing = false;
@@ -3240,6 +3343,7 @@ var KITCHEN_APP = (function () {
 
   function kitchenSwitcherHtml(idPrefix) {
     var vis = userKitchens();
+    if (!vis.length && state.loginCheck === 'pending') return '<p class="hint">Finding your kitchen…</p>';
     if (!vis.length) return '<p class="etext">You are not assigned to a kitchen.</p>';
     if (vis.length === 1) {
       return '<p class="hint">Kitchen: <b>' + escapeHtml(vis[0].name) + '</b>' +
@@ -3252,6 +3356,7 @@ var KITCHEN_APP = (function () {
     return '<div class="seg">' + btns + '</div>';
   }
 
+  var UNCONFIRMED_MSG = 'Could not check your login yet. Saving will work once the Kitchen sheet can be reached.';
   var NO_KITCHEN_MSG = 'No kitchen is set for your login yet. Please ask a Super Admin to set your home kitchen.';
 
   function renderHome() {
@@ -3272,7 +3377,8 @@ var KITCHEN_APP = (function () {
     html += '<button type="button" class="tile" data-act="open-stock"><b>Current stock</b><span>What is on hand at this kitchen</span></button>';
     tiles.innerHTML = html;
     if (!can) setText('e-home', 'Your role can view stock but cannot record in or out.');
-    if (state.user && !userKitchens().length) setText('e-home', NO_KITCHEN_MSG);
+    if (state.user && !userKitchens().length && state.loginCheck !== 'pending') setText('e-home', NO_KITCHEN_MSG);
+    if (state.loginCheck === 'unconfirmed') setText('e-home', UNCONFIRMED_MSG);
     if (!(state.config.items || []).length) {
       setText('e-home', KITCHEN.loginErrorText('offline-items'));
     }
@@ -3297,7 +3403,8 @@ var KITCHEN_APP = (function () {
       html += '<button type="button" class="tile out" data-act="open-out"><b>Stock out</b><span>Record issued, sent, used or waste</span></button>';
     }
     tiles.innerHTML = html;
-    if (state.user && !userKitchens().length) setText('e-manager', NO_KITCHEN_MSG);
+    if (state.user && !userKitchens().length && state.loginCheck !== 'pending') setText('e-manager', NO_KITCHEN_MSG);
+    if (state.loginCheck === 'unconfirmed') setText('e-manager', UNCONFIRMED_MSG);
   }
 
   function startRecord(direction) {
@@ -3434,7 +3541,8 @@ var KITCHEN_APP = (function () {
       note: note,
       staffId: state.user.id,
       staffName: state.user.name,
-      device: state.device || '',
+      device: deviceLabel_(),
+      deviceUid: deviceUid_(),
       deviceAt: new Date().toISOString(),
       workDate: KITCHEN.malaysiaDate(new Date())
     };
@@ -3576,7 +3684,14 @@ var KITCHEN_APP = (function () {
       if (!cachedStock().length) setText('e-stock', 'Current stock needs internet the first time.');
       return;
     }
-    if (el) el.innerHTML = '<p class="hint">Loading…</p>';
+    var cached = cachedStock();
+    if (cached.length) {
+      if (el) el.innerHTML = stockTable(applyStockFilter(cached), 'No stock rows to show.') + '<p class="hint" id="stock-refresh-hint">Updating…</p>';
+    } else if (el) el.innerHTML = '<p class="hint">Loading stock…</p>';
+    if (state.loginCheck === 'pending' && state.loginCheckPromise) {
+      state.loginCheckPromise.then(function () { if (state.screen === 'stock' && state.user) loadStock(); });
+      return;
+    }
     var payload = authPayload();
     api('getStock', payload).then(function (res) {
       if (!res || !res.ok) { setText('e-stock', (res && res.error) || 'Could not load'); if (el) el.innerHTML = ''; return; }
@@ -3631,7 +3746,8 @@ var KITCHEN_APP = (function () {
         (m.returnId && m.deliveryId ? '<div class="hint">Delivery: ' + escapeHtml(m.deliveryId) + '</div>' : '') +
         (m.note && (!m.supplier || String(m.note).toLowerCase().indexOf(String(m.supplier).toLowerCase()) < 0) ? '<div class="hint">' + escapeHtml(m.note) + '</div>' : '') +
         '</td>' +
-        '<td>' + escapeHtml(m.staffName) + '<div class="hint">' + escapeHtml(m.staffId) + '</div></td>' +
+        '<td>' + escapeHtml(m.staffName) + '<div class="hint">' + escapeHtml(m.staffId) + '</div>' +
+        (m.device ? '<div class="hint">' + escapeHtml(m.device) + '</div>' : '') + '</td>' +
         '</tr>';
     });
     html += '</tbody></table>';
@@ -3737,7 +3853,7 @@ var KITCHEN_APP = (function () {
 
   function saveRoles() {
     setText('e-roles', '');
-    var payload = authPayload();
+    var payload = addDeviceInfo_(authPayload());
     payload.roles = state.rolesDraft;
     api('saveRoles', payload).then(function (res) {
       if (!res || !res.ok) { setText('e-roles', (res && res.error) || 'Could not save'); return; }
@@ -4011,7 +4127,7 @@ var KITCHEN_APP = (function () {
       if (check.field && !((check.errors || {})[check.field])) setText('e-item-form', check.error || 'Check the form');
       return;
     }
-    var payload = authPayload();
+    var payload = addDeviceInfo_(authPayload());
     payload.item = check.item;
     if (form.mode === 'edit') payload.itemId = form.itemId;
     state.itemsSaving = true;
@@ -4292,7 +4408,8 @@ var KITCHEN_APP = (function () {
       lines: lines,
       staffId: state.user && state.user.id,
       staffName: state.user && state.user.name,
-      device: state.device || '',
+      device: deviceLabel_(),
+      deviceUid: deviceUid_(),
       deviceAt: new Date().toISOString()
     };
   }
@@ -4598,7 +4715,8 @@ var KITCHEN_APP = (function () {
       lines: lines,
       staffId: state.user && state.user.id,
       staffName: state.user && state.user.name,
-      device: state.device || '',
+      device: deviceLabel_(),
+      deviceUid: deviceUid_(),
       deviceAt: new Date().toISOString()
     };
   }
@@ -4956,6 +5074,7 @@ var KITCHEN_APP = (function () {
     opts = opts || {};
     mode = opts.mode || 'standalone';
     loadPersisted();
+    loadDeviceModel_();
     setupGuard();
     bootNotes();
     document.addEventListener('click', onClick);
@@ -5003,7 +5122,6 @@ var KITCHEN_APP = (function () {
     if (mode === 'standalone' && !state.apiUrl && !KITCHEN.isApiUrlUnset(DEFAULT_API_URL)) {
       state.apiUrl = DEFAULT_API_URL;
     }
-    showScreen('login');
     if (state.online && isApiReady()) refreshConfig(true);
     startGate();
     if (clockTimer) clearInterval(clockTimer);
